@@ -197,6 +197,24 @@ class FlowTests(unittest.TestCase):
         self.assertEqual((code, wired), (1, None))
         self.assertEqual(docker.of("docker", "run", "-d"), [])
 
+    def test_bring_up_recreates_a_sidecar_that_is_not_running(self) -> None:
+        broken = support.definition()
+        broken["Config"]["Image"] = "ghcr.io/oraios/serena:latest"
+        broken["State"] = {"Running": False, "Status": "restarting"}
+        docker = FakeDocker(existing=broken)
+        settings = self._configured()
+        out: list[str] = []
+        err: list[str] = []
+        code, wired = self.flow.bring_up(settings, self.plugin_dir, self.flow.ScriptedAsk(["n"]), self.home,
+                                         out.append, err.append, runner=docker)
+        self.assertEqual((code, wired), (1, None))
+        docker = FakeDocker(existing=broken)
+        code, wired = self.flow.bring_up(settings, self.plugin_dir, self.flow.ScriptedAsk(["y"]), self.home,
+                                         out.append, err.append, runner=docker, host_root=self._home.base,
+                                         answers=lambda *a: True, sleep=lambda s: None, clock=_Clock())
+        self.assertEqual((code, wired is not None), (0, True), err)
+        self.assertEqual(len(docker.of("docker", "rm", "-f")), 1)
+
     def test_offer_publish_recreates_only_with_consent(self) -> None:
         settings = self._configured()
         docker = FakeDocker(existing=support.definition())
@@ -274,7 +292,7 @@ class FirstRunTests(unittest.TestCase):
         self.assertTrue(any("starting from" in line for line in out))
         self.assertTrue(any("creating from" in line for line in out))
         self.assertTrue(any("wrote mcp entry" in line for line in out))
-        self.assertTrue(any("dashboard configuration" in line for line in out))
+        self.assertTrue(any("Serena configuration" in line for line in out))
         self.assertLess(next(i for i, line in enumerate(out) if "creating from" in line),
                         next(i for i, line in enumerate(out) if "wrote mcp entry" in line))
 

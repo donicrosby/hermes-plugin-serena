@@ -289,7 +289,16 @@ def bring_up(
             return 1, None
         return 0, settings
     if existing is not None and str((existing.get("Config") or {}).get("Image") or "") == settings.image:
-        code = 0
+        if (existing.get("State") or {}).get("Running"):
+            code = 0
+        elif ask.confirm(f"{settings.container} runs {settings.image} but is "
+                         f"{(existing.get('State') or {}).get('Status', 'not running')}; remove it and create it again? "
+                         "Every live instance is interrupted.", default=True):
+            code = bootstrap.up(settings, assume_yes=True, out=out, err=err, runner=runner, publish_range=publish_range,
+                                host_root=host_root, answers=answers, sleep=sleep, clock=clock, plugin_dir=plugin_dir)
+        else:
+            err(f"error: {settings.container} is not running and was left alone; nothing is wired to it")
+            return 1, None
     else:
         assume_yes = False
         if existing is not None:
@@ -304,7 +313,8 @@ def bring_up(
             err(f"error: no sidecar to wire the profiles to; run `hermes serena up` and `setup` again")
             return 1, None
         code = bootstrap.up(settings, assume_yes=assume_yes, out=out, err=err, runner=runner,
-                            publish_range=publish_range, host_root=host_root, answers=answers, sleep=sleep, clock=clock)
+                            publish_range=publish_range, host_root=host_root, answers=answers, sleep=sleep, clock=clock,
+                            plugin_dir=plugin_dir)
     if code != 0:
         return code, None
     hint = bootstrap.executable_hint(runner, settings)

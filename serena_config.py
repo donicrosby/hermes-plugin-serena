@@ -12,6 +12,8 @@ from __future__ import annotations
 import re
 from typing import Callable, Mapping
 
+from . import config
+
 Runner = Callable[[list[str], str | None], tuple[int, str, str]]
 """Runs a command (with optional stdin) and returns (exit code, stdout, stderr)."""
 
@@ -33,6 +35,68 @@ class SerenaConfigError(Exception):
 
 def desired(enable: bool) -> Mapping[str, str]:
     return ON_KEYS if enable else OFF_KEYS
+
+
+INTERFACE_KEY = "agent_interface"
+INTERFACE_CLASSIC = "tools"  # one MCP tool per operation; REPL exposes a single serena_repl tool instead
+TRUST_KEY = "trusted_project_path_patterns"
+
+
+def trust_patterns(settings: "config.Settings") -> list[str]:
+    """The paths Serena should trust: every repository's checkout, its worktrees, and the shared project."""
+    patterns: list[str] = []
+    for path in [repo.path for repo in settings.repos] + [settings.shared_project_path]:
+        if path and path not in patterns:
+            patterns.append(path)
+    for repo in settings.repos:
+        pattern = f"{repo.worktrees_path}/**"
+        if pattern not in patterns:
+            patterns.append(pattern)
+    return patterns
+
+
+def managed_keys(enable: bool) -> dict[str, str]:
+    """The scalar keys the plugin owns in the sidecar's configuration."""
+    return {**desired(enable), INTERFACE_KEY: INTERFACE_CLASSIC}
+
+
+def reconcile(text: str, enable: bool, settings: "config.Settings | None") -> tuple[str, tuple[str, ...]]:
+    """Bring the file to the plugin's keys: dashboard on or off, the classic interface, the trusted paths.
+
+    Returns the new text and the keys that changed; nothing else in the file moves.
+    """
+    new_text, changed = apply_keys(text, managed_keys(enable))
+    changed_keys = list(changed)
+    if settings is not None:
+        new_text, block_changed = apply_list_block(new_text, TRUST_KEY, trust_patterns(settings))
+        if block_changed:
+            changed_keys.append(TRUST_KEY)
+    return new_text, tuple(changed_keys)
+
+
+def apply_list_block(text: str, key: str, items: list[str]) -> tuple[str, bool]:
+    """Set a top-level list key to exactly ``items``, as a block; return the text and whether it changed."""
+    lines = text.splitlines(keepends=True)
+    pattern = re.compile(rf"^{re.escape(key)}\s*:\s*(.*?)\s*$")
+    block = [f"{key}:\n", *(f"  - {item}\n" for item in items)]
+    for start, line in enumerate(lines):
+        match = pattern.match(line.rstrip("\r\n"))
+        if match is None:
+            continue
+        inline = match.group(1).strip()
+        end = start + 1
+        if inline == "":
+            while end < len(lines) and lines[end].lstrip().startswith("- "):
+                end += 1
+            current = [entry.lstrip()[2:].strip() for entry in lines[start + 1:end]]
+        else:
+            current = [] if inline == "[]" else [item.strip().strip("'\"") for item in inline.strip("[]").split(",") if item.strip()]
+        if current == items:
+            return text, False
+        lines[start:end] = block
+        return "".join(lines), True
+    prefix = "" if not lines or lines[-1].endswith("\n") else "\n"
+    return text + prefix + "".join(block), True
 
 
 def apply_keys(text: str, keys: Mapping[str, str]) -> tuple[str, tuple[str, ...]]:
@@ -82,10 +146,10 @@ def write(runner: Runner, container: str, text: str) -> None:
         raise SerenaConfigError(f"cannot write the Serena configuration in {container}: {(err or out).strip()}")
 
 
-def apply(runner: Runner, container: str, enable: bool) -> tuple[bool, tuple[str, ...]]:
-    """Make the file hold the keys for ``enable``; return whether it changed and which keys."""
+def apply(runner: Runner, container: str, enable: bool, settings: "config.Settings | None" = None) -> tuple[bool, tuple[str, ...]]:
+    """Make the file hold the plugin's keys for ``enable``; return whether it changed and which keys."""
     text = read(runner, container)
-    new_text, changed = apply_keys(text, desired(enable))
+    new_text, changed = reconcile(text, enable, settings)
     if changed:
         write(runner, container, new_text)
     return bool(changed), changed

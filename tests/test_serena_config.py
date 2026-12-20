@@ -73,9 +73,10 @@ class ApplyThroughDockerTests(unittest.TestCase):
         docker = FakeDocker(support.SAMPLE_SERENA_CONFIG)
         changed, keys = self.serena_config.apply(docker, "sidecar", True)
         self.assertTrue(changed)
-        self.assertEqual(keys, ("web_dashboard", "web_dashboard_listen_address"))
+        self.assertEqual(keys, ("web_dashboard", "web_dashboard_listen_address", "agent_interface"))
         self.assertEqual(len(docker.writes), 1)
         self.assertIn("web_dashboard: true\n", docker.writes[0])
+        self.assertIn("agent_interface: tools\n", docker.writes[0])
         self.assertIn("web_dashboard_trusted_hosts:\n", docker.writes[0])
         self.assertTrue(all(cmd[:4] == ["docker", "exec", "-i", "sidecar"] for cmd in docker.commands if "-i" in cmd))
         reads = [cmd for cmd in docker.commands if "-i" not in cmd]
@@ -92,6 +93,27 @@ class ApplyThroughDockerTests(unittest.TestCase):
             self.serena_config.apply(docker, "sidecar", True)
         self.assertIn("sidecar", str(caught.exception))
         self.assertEqual(docker.writes, [])
+
+    def test_reconcile_selects_the_classic_interface_and_trusts_the_repositories(self) -> None:
+        repo = support.plugin().config.Repo(name="example", path="/srv/example", worktrees="wt")
+        settings = support.settings(repos=(repo,))
+        template = support.SAMPLE_SERENA_CONFIG + "agent_interface: REPL\ntrusted_project_path_patterns: []\n"
+        new_text, changed = self.serena_config.reconcile(template, True, settings)
+        self.assertEqual(changed, ("web_dashboard", "web_dashboard_listen_address", "agent_interface", "trusted_project_path_patterns"))
+        self.assertIn("agent_interface: tools\n", new_text)
+        self.assertIn("trusted_project_path_patterns:\n  - /srv/example\n  - /srv/example/wt/**\n", new_text)
+        self.assertIn("log_level: 20\n", new_text)
+        again, changed_again = self.serena_config.reconcile(new_text, True, settings)
+        self.assertEqual((again, changed_again), (new_text, ()))
+
+    def test_list_block_edits_every_spelling(self) -> None:
+        block = self.serena_config.apply_list_block
+        self.assertEqual(block("k: []\n", "k", ["a"]), ("k:\n  - a\n", True))
+        self.assertEqual(block("k:\n  - a\n  - b\nnext: 1\n", "k", ["a", "b"]), ("k:\n  - a\n  - b\nnext: 1\n", False))
+        text, changed = block("k:\n  - a\nnext: 1\n", "k", ["b", "c"])
+        self.assertEqual((text, changed), ("k:\n  - b\n  - c\nnext: 1\n", True))
+        self.assertEqual(block("k: ['a', 'b']\n", "k", ["a", "b"]), ("k: ['a', 'b']\n", False))
+        self.assertEqual(block("other: 1\n", "k", ["a"]), ("other: 1\nk:\n  - a\n", True))
 
     def test_dashboard_enabled_reads_the_truth_or_none(self) -> None:
         on, _ = self.serena_config.apply_keys(support.SAMPLE_SERENA_CONFIG, self.serena_config.ON_KEYS)

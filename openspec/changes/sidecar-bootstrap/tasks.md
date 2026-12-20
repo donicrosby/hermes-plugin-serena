@@ -11,6 +11,9 @@
 - [x] 2.2 Write `up` and `down`: the image check and pull, the existing-container cases, the verification — gate: unit tests with a fake runner cover a first run, an image already present, a container on the configured image, a container on another image with and without `--yes`, a pull failure, an endpoint that never answers, and `down` with and without `--yes` — met: `tests/test_bootstrap.py` (16 tests); the endpoint wait is `publish.verify`, shared with `dashboard on`
 - [x] 2.3 Wire `up` and `down` into the command group and make `setup` bring the sidecar up before it wires any profile — gate: the parser lists both; unit tests prove nothing is wired without a sidecar and that a dry run prints the plan — met: `tests/test_cli.py` lists the subcommands; `tests/test_setup.py` proves nothing is wired and the dry run's plan; `tests/test_flow.py` covers the offers (`bring_up`)
 
+- [x] 2.4 Make the sidecar's configuration select the classic tool interface and trust the configured repositories — gate: unit tests on a template-shaped file show `agent_interface: tools` and the trust list, and a second run changes nothing — met: `tests/test_serena_config.py` (`test_reconcile_selects_the_classic_interface_and_trusts_the_repositories`, the list block in every spelling)
+- [x] 2.5 Resolve the executable before the sidecar's command is built, write it back, recreate a same-image sidecar that is not running, and print the log tail when the endpoint never answers — gate: unit tests with a fake runner cover each — met: `tests/test_bootstrap.py` (located before the build, written back, recreated only with `--yes`, log tail on failure), `tests/test_flow.py` (`bring_up` asks before recreating)
+
 ## 3. Live
 
 - [ ] 3.1 Run `up` against the published image on the deployment after the operator's go — gate: the container runs the configured image, the shared endpoint answers, `status` lists the shared instance with its dashboard URL

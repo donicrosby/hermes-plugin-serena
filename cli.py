@@ -176,7 +176,7 @@ def handle(
     if command == "up":
         return bootstrap.up(settings, assume_yes=getattr(args, "yes", False), out=out, err=err, runner=runner,
                             publish_range=getattr(args, "publish", False), host_root=host_root, answers=answers,
-                            sleep=sleep, clock=clock)
+                            sleep=sleep, clock=clock, plugin_dir=root)
     if command == "down":
         return bootstrap.down(settings, assume_yes=getattr(args, "yes", False), out=out, err=err, runner=runner)
     if command == "dashboard":

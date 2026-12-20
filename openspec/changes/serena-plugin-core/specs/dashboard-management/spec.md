@@ -9,7 +9,7 @@ Turning Serena's per-instance web dashboard on in the sidecar, exposing its port
 
 #### Scenario: keys change and nothing else does
 - **WHEN** the file has `web_dashboard: false` and a loopback listen address
-- **THEN** afterwards it has `web_dashboard: true` and `web_dashboard_listen_address: "0.0.0.0"`, and a line-by-line comparison shows those two lines as the only difference
+- **THEN** afterwards it has `web_dashboard: true` and `web_dashboard_listen_address: "0.0.0.0"`, and a line-by-line comparison shows no other dashboard line changed
 
 #### Scenario: already set
 - **WHEN** the keys already hold those values

@@ -71,13 +71,23 @@ that runs `up`, the file's content is printed for the operator to create.
 `docker image inspect` decides whether the host has the image; `docker pull` runs otherwise, and
 its tail is printed on failure so a registry refusal or an auth wall is visible.
 
-### Up reports where the image keeps the executable
+### Up resolves the executable before it builds the sidecar's command
 
-The published image's `PATH` omits its virtual environment, so the launcher's preflight would
-refuse every per-worktree instance on a sidecar built from it until `serena_bin` names the
-executable's path. `up` checks the setting against the running sidecar and, when a bare command
-does not resolve there, locates it through the image's entrypoint and prints the setting to use,
-so the fix is in the operator's hands before the first worker session.
+The published image's `PATH` omits its virtual environment, so a `serena_bin` carried over from
+another image names a path the image does not have: the sidecar's own command would exit at once
+and the endpoint it is verified by could never answer. `up` therefore probes the image for the
+configured executable before it builds the command, locates `serena` through the image's
+entrypoint when the probe fails, uses that path in the command and writes it back to `serena_bin`.
+
+Discarded: discovering the path after the sidecar ran. A sidecar built on a wrong path never
+reaches that step; it restarts in a loop while the plugin waits for an endpoint that cannot come.
+
+### A sidecar that is not running is recreated, not reported as present
+
+A container on the configured image that is restarting or has exited serves nothing, so `up`
+treats it like a container on another image: it names the state and exits 1, or with `--yes`
+removes it and creates it again. The endpoint check prints the container's last log lines on
+failure, which is where a wrong command shows itself.
 
 ## Risks and trade-offs
 

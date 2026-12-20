@@ -213,11 +213,11 @@ def run(
     try:
         if dry_run:
             text = serena_config.read(runner, settings.container)
-            _, keys = serena_config.apply_keys(text, serena_config.desired(True))
-            out(f"{settings.container}: dashboard configuration " + (f"would change ({', '.join(keys)})" if keys else "already matching"))
+            _, keys = serena_config.reconcile(text, True, settings)
+            out(f"{settings.container}: Serena configuration " + (f"would change ({', '.join(keys)})" if keys else "already matching"))
         else:
-            changed, keys = serena_config.apply(runner, settings.container, True)
-            out(f"{settings.container}: dashboard configuration " + (f"changed ({', '.join(keys)})" if changed else "already matching"))
+            changed, keys = serena_config.apply(runner, settings.container, True, settings)
+            out(f"{settings.container}: Serena configuration " + (f"changed ({', '.join(keys)})" if changed else "already matching"))
             if changed:
                 out("Running instances keep their dashboard state until they restart: the shared instance with the "
                     "container, a worker's with its next session.")

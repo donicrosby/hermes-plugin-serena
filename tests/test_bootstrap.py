@@ -49,10 +49,15 @@ class FakeDocker:
             return (0, self.template, "") if self.template is not None else (1, "", "no such file")
         if command[:2] == ["docker", "run"] and "--rm" in command and "bash" in command:
             return (0, f"{self.serena_path}\n", "") if self.serena_path else (1, "", "")
+        if command[:2] == ["docker", "run"] and "--rm" in command and "sh" in command:
+            return (0, "", "") if self.exec_resolves else (1, "", "")
+        if command[:2] == ["docker", "logs"]:
+            return 0, "serena: not found\n", ""
         if command[:2] == ["docker", "exec"]:
             return (0, "", "") if self.exec_resolves else (1, "", "not found")
         if command[:3] == ["docker", "run", "-d"]:
             self.created = True
+            self.existing = support.definition()  # the new container runs
             return 0, "newcontainer", ""
         if command[:3] == ["docker", "rm", "-f"]:
             self.created = False
@@ -86,12 +91,14 @@ class BootstrapTests(unittest.TestCase):
     def tearDown(self) -> None:
         self.tmp.cleanup()
 
-    def _up(self, docker: FakeDocker, assume_yes: bool = False, answers=lambda *a: True, publish_range: bool = False, **overrides) -> tuple[int, list[str], list[str]]:
+    def _up(self, docker: FakeDocker, assume_yes: bool = False, answers=lambda *a: True, publish_range: bool = False,
+            plugin_dir: Path | None = None, **overrides) -> tuple[int, list[str], list[str]]:
         out: list[str] = []
         err: list[str] = []
         settings = support.settings(**{**self.settings.__dict__, **overrides}) if overrides else self.settings
         code = self.bootstrap.up(settings, assume_yes, out.append, err.append, runner=docker, answers=answers,
-                                 sleep=lambda seconds: None, clock=_Clock(), host_root=self.root, publish_range=publish_range)
+                                 sleep=lambda seconds: None, clock=_Clock(), host_root=self.root, publish_range=publish_range,
+                                 plugin_dir=plugin_dir)
         return code, out, err
 
     def test_shared_command_is_the_http_server_on_the_shared_port(self) -> None:
@@ -215,10 +222,11 @@ class BootstrapTests(unittest.TestCase):
         self.assertTrue(any("denied" in line for line in err))
         self.assertEqual(docker.of("docker", "run", "-d"), [])
 
-    def test_endpoint_that_never_answers_fails_the_run(self) -> None:
+    def test_endpoint_that_never_answers_fails_the_run_with_the_log_tail(self) -> None:
         code, _, err = self._up(FakeDocker(), answers=lambda *a: False)
         self.assertEqual(code, 1)
         self.assertTrue(any("did not answer" in line for line in err))
+        self.assertTrue(any("log: serena: not found" in line for line in err))
 
     def test_image_and_home_are_required(self) -> None:
         code, _, err = self._up(FakeDocker(), image=None)
@@ -228,12 +236,46 @@ class BootstrapTests(unittest.TestCase):
         self.assertEqual(code, 1)
         self.assertTrue(any("serena_home is not set" in line for line in err))
 
-    def test_an_unresolvable_executable_is_reported_with_the_path_to_set(self) -> None:
-        code, out, _ = self._up(FakeDocker(exec_resolves=False))
-        self.assertEqual(code, 0)
-        self.assertTrue(any("Set serena_bin to /ws/.venv/bin/serena" in line for line in out))
-        code, out, _ = self._up(FakeDocker(exec_resolves=True))
-        self.assertFalse(any("serena_bin" in line for line in out))
+    def test_an_executable_the_image_lacks_is_located_before_the_sidecar_is_built(self) -> None:
+        self.flow_write(self.plugin_dir_config())
+        docker = FakeDocker(exec_resolves=False)
+        out: list[str] = []
+        err: list[str] = []
+        settings = support.settings(**{**self.settings.__dict__, "serena_bin": "/old-image/bin/serena"})
+        code = self.bootstrap.up(settings, False, out.append, err.append, runner=docker, answers=lambda *a: True,
+                                 sleep=lambda s: None, clock=_Clock(), host_root=self.root, plugin_dir=self.root)
+        self.assertEqual(code, 0, err)
+        run = docker.of("docker", "run", "-d")[0]
+        self.assertIn("/ws/.venv/bin/serena", run)
+        self.assertNotIn("/old-image/bin/serena", run)
+        self.assertTrue(any("using /ws/.venv/bin/serena" in line for line in out))
+        import yaml
+        self.assertEqual(yaml.safe_load((self.root / "config.yaml").read_text())["serena_bin"], "/ws/.venv/bin/serena")
+        code, out, _ = self._up(FakeDocker(exec_resolves=True), plugin_dir=self.root)
+        self.assertFalse(any("using" in line for line in out))
+
+    def plugin_dir_config(self) -> str:
+        return "container: serena-test\nserena_bin: /old-image/bin/serena\n"
+
+    def flow_write(self, text: str) -> None:
+        (self.root / "config.yaml").write_text(text)
+
+    def test_a_sidecar_on_the_configured_image_that_is_not_running_is_recreated_only_with_yes(self) -> None:
+        broken = support.definition()
+        broken["Config"]["Image"] = IMAGE
+        broken["State"] = {"Running": False, "Status": "restarting"}
+        docker = FakeDocker(existing=broken)
+        out: list[str] = []
+        err: list[str] = []
+        self.assertEqual(self.bootstrap.up(self.settings, False, out.append, err.append, runner=docker), 1)
+        self.assertEqual(docker.of("docker", "rm"), [])
+        self.assertTrue(any("restarting" in line and "--yes" in line for line in out))
+        docker = FakeDocker(existing=broken)
+        out = []
+        self.assertEqual(self.bootstrap.up(self.settings, True, out.append, err.append, runner=docker, answers=lambda *a: True,
+                                           sleep=lambda s: None, clock=_Clock(), host_root=self.root), 0, err)
+        self.assertEqual(len(docker.of("docker", "rm", "-f")), 1)
+        self.assertEqual(len(docker.of("docker", "run", "-d")), 1)
 
     def test_down_plans_then_removes(self) -> None:
         docker = FakeDocker(existing=support.definition())

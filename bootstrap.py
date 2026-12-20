@@ -7,11 +7,14 @@ definition is the truth ``dashboard on`` recreates from.
 
 from __future__ import annotations
 
+import dataclasses
 import json
 import shlex
 import time
 from pathlib import Path
 from typing import Callable
+
+import yaml
 
 from . import config, publish, serena_config
 
@@ -140,10 +143,10 @@ def prepare_home(
         out(f"wrote {config_file} from the image's template")
     try:
         text = config_file.read_text(encoding="utf-8")
-        new_text, changed = serena_config.apply_keys(text, serena_config.ON_KEYS)
+        new_text, changed = serena_config.reconcile(text, True, settings)
         if changed:
             config_file.write_text(new_text, encoding="utf-8")
-            out(f"dashboard keys set in {config_file} ({', '.join(changed)})")
+            out(f"Serena configuration keys set in {config_file} ({', '.join(changed)})")
     except OSError as exc:
         err(f"error: cannot update {config_file}: {exc}")
         return None
@@ -164,6 +167,38 @@ def seed_read_only(project: str | None, out: Callable[[str], None], host_root: P
         out(f"could not write {target}; create it with `read_only: true` so the shared instance cannot edit the project")
         return False
     out(f"wrote {target}: the shared instance is read-only on {project}")
+    return True
+
+
+def resolve_executable(runner: publish.Runner, settings: config.Settings) -> tuple[config.Settings, str | None]:
+    """The settings to build the sidecar with, and the executable path to write back when it was located.
+
+    The configured executable is probed inside the image first; when the image does not have it,
+    `serena` is located through the image's entrypoint and used instead.
+    """
+    code, _, _ = runner(["docker", "run", "--rm", str(settings.image), "sh", "-c",
+                         f"command -v {shlex.quote(settings.serena_bin)} >/dev/null 2>&1"], None)
+    if code == 0:
+        return settings, None
+    code, out, _ = runner(["docker", "run", "--rm", str(settings.image), "bash", "-c", "command -v serena"], None)
+    lines = [line.strip() for line in out.splitlines() if line.strip().startswith("/")]
+    if code != 0 or not lines:
+        return settings, None
+    located = lines[-1]
+    return dataclasses.replace(settings, serena_bin=located), located
+
+
+def write_serena_bin(plugin_dir: Path | None, located: str) -> bool:
+    """Record the located executable in the plugin's settings file; False when there is none to write."""
+    if plugin_dir is None:
+        return False
+    path = plugin_dir / config.CONFIG_FILE
+    try:
+        mapping = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
+        mapping["serena_bin"] = located
+        path.write_text(yaml.safe_dump(mapping, sort_keys=False, width=1000), encoding="utf-8")
+    except (OSError, yaml.YAMLError):
+        return False
     return True
 
 
@@ -191,6 +226,7 @@ def up(
     clock: Callable[[], float] = time.monotonic,
     host_root: Path = Path("/"),
     publish_range: bool = False,
+    plugin_dir: Path | None = None,
 ) -> int:
     if not settings.image:
         err("error: image is not set in config.yaml; `hermes serena up` creates the sidecar from it "
@@ -203,9 +239,15 @@ def up(
     if existing is not None:
         current = str((existing.get("Config") or {}).get("Image") or "")
         if current == settings.image:
-            status = (existing.get("State") or {}).get("Status", "unknown")
-            out(f"{settings.container}: already runs {settings.image} ({status}); nothing to do.")
-            return 0
+            state = existing.get("State") or {}
+            if state.get("Running"):
+                out(f"{settings.container}: already runs {settings.image} ({state.get('Status', 'running')}); nothing to do.")
+                return 0
+            if not assume_yes:
+                out(f"{settings.container} runs {settings.image} but is {state.get('Status', 'not running')}; re-run with --yes "
+                    "to remove it and create it again.")
+                return 1
+            out(f"{settings.container} runs {settings.image} but is {state.get('Status', 'not running')}; recreating it.")
         if not assume_yes:
             out(f"{settings.container} runs {current}, not {settings.image}; re-run with --yes to recreate it "
                 f"from {settings.image}. Every live instance is interrupted by the recreation.")
@@ -224,6 +266,11 @@ def up(
         out(f"pulled {settings.image}")
 
     home = image_serena_home(runner, settings.image)
+    settings, located = resolve_executable(runner, settings)
+    if located is not None:
+        written = write_serena_bin(plugin_dir, located)
+        out(f"{settings.serena_bin}: the configured executable is not in {settings.image}; using {located} for the sidecar"
+            + (f" and writing it to serena_bin in {plugin_dir / config.CONFIG_FILE}" if written else "") + ".")
     if prepare_home(runner, settings, home, out, err, host_root=host_root) is None:
         return 1
     seed_read_only(settings.shared_project_path, out, host_root=host_root)
@@ -236,13 +283,7 @@ def up(
         err("To bring it up by hand:")
         err("  " + shlex.join(command))
         return 1
-    if not publish.verify(runner, answers, settings, out, err, sleep=sleep, clock=clock):
-        return 1
-    hint = executable_hint(runner, settings)
-    if hint:
-        out(f"{settings.container}: {settings.serena_bin!r} does not resolve inside the container, so per-worktree "
-            f"instances would not start. Set serena_bin to {hint} in config.yaml and run `hermes serena setup` again.")
-    return 0
+    return 0 if publish.verify(runner, answers, settings, out, err, sleep=sleep, clock=clock) else 1
 
 
 def down(

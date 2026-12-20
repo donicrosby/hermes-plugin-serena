@@ -175,7 +175,7 @@ def run(
     already = range_published(definition, settings)
 
     try:
-        changed, keys = serena_config.apply(runner, settings.container, enable)
+        changed, keys = serena_config.apply(runner, settings.container, enable, settings)
     except serena_config.SerenaConfigError as exc:
         err(f"error: {exc}")
         return 1
@@ -249,4 +249,7 @@ def verify(
             return True
         sleep(POLL)
     err(f"error: the new {settings.container} is running but {target} did not answer within {ENDPOINT_TIMEOUT:.0f}s")
+    _, logs, _ = runner(["docker", "logs", "--tail", "8", settings.container], None)
+    for line in (logs or "").strip().splitlines()[-8:]:
+        err(f"{settings.container} log: {line.rstrip()}")
     return False

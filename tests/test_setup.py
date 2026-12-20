@@ -102,7 +102,7 @@ class SetupTests(unittest.TestCase):
         self.assertEqual(self.docker.writes, [])
         self.assertTrue(any("would write mcp entry" in line for line in out))
         self.assertTrue(any("would enable plugin" in line for line in out))
-        self.assertTrue(any("would change (web_dashboard" in line for line in out))
+        self.assertTrue(any("would change (web_dashboard, web_dashboard_listen_address, agent_interface" in line for line in out))
 
     def test_run_writes_every_profile_then_a_second_run_changes_nothing(self) -> None:
         writes: list[Path] = []
@@ -121,7 +121,7 @@ class SetupTests(unittest.TestCase):
         self.assertEqual(writes, [self.home, self.home / "profiles" / "coder"])
         self.assertEqual(enables, [self.home, self.home / "profiles" / "coder"])
         self.assertEqual(len(self.docker.writes), 1)
-        self.assertTrue(any("dashboard configuration changed" in line for line in out))
+        self.assertTrue(any("Serena configuration changed" in line for line in out))
 
         writes.clear()
         enables.clear()
@@ -131,7 +131,7 @@ class SetupTests(unittest.TestCase):
         self.assertEqual(enables, [])
         self.assertEqual(len(self.docker.writes), 1)
         self.assertTrue(any("unchanged" in line for line in out))
-        self.assertTrue(any("dashboard configuration already matching" in line for line in out))
+        self.assertTrue(any("Serena configuration already matching" in line for line in out))
 
     def test_write_failure_stops_with_the_reason(self) -> None:
         out: list[str] = []
