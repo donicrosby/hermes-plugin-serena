@@ -88,11 +88,13 @@ def mounted_paths(settings: config.Settings) -> list[str]:
     return paths
 
 
-def run_arguments(settings: config.Settings, home: str) -> list[str]:
+def run_arguments(settings: config.Settings, home: str, publish_range: bool = False) -> list[str]:
     """The ``docker run`` arguments (after ``run -d``) that create the sidecar."""
     args: list[str] = ["--name", settings.container, "--restart", RESTART_POLICY]
     if settings.network:
         args += ["--network", settings.network]
+    if publish_range:
+        args += ["--publish", f"{settings.dashboard_host}:{settings.first_port}-{settings.last_port}:{settings.first_port}-{settings.last_port}/tcp"]
     args += ["--volume", f"{settings.serena_home}:{home}"]
     for path in mounted_paths(settings):
         args += ["--volume", f"{path}:{path}"]
@@ -188,6 +190,7 @@ def up(
     sleep: Callable[[float], None] = time.sleep,
     clock: Callable[[], float] = time.monotonic,
     host_root: Path = Path("/"),
+    publish_range: bool = False,
 ) -> int:
     if not settings.image:
         err("error: image is not set in config.yaml; `hermes serena up` creates the sidecar from it "
@@ -225,7 +228,7 @@ def up(
         return 1
     seed_read_only(settings.shared_project_path, out, host_root=host_root)
 
-    command = ["docker", "run", "-d", *run_arguments(settings, home)]
+    command = ["docker", "run", "-d", *run_arguments(settings, home, publish_range=publish_range)]
     out(f"{settings.container}: creating from {settings.image} ...")
     code, _, stderr = runner(command, None)
     if code != 0:

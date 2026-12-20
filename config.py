@@ -113,7 +113,8 @@ def load(plugin_dir: Path, home: Path | None = None) -> Settings:
     path = plugin_dir / CONFIG_FILE
     if not path.is_file():
         example = plugin_dir / EXAMPLE_FILE
-        raise SettingsError(f"No settings file at {path}. Copy {example} to {path} and edit it.")
+        raise SettingsError(f"No settings file at {path}. Run `hermes serena setup` to create and configure one "
+                            f"({example} documents every key).")
     if yaml is None:  # pragma: no cover - the gateway ships PyYAML
         raise SettingsError("PyYAML is not importable in this interpreter; cannot read " + str(path))
     try:

@@ -26,8 +26,9 @@ dashboards are unreachable by default.
 
 | Command | Effect |
 | --- | --- |
-| `hermes serena setup` · `/serena setup` | Idempotent. Registers the `serena` MCP server in every coding-agent profile with the shape its role needs, enables the plugin in each, and sets the dashboard keys in the sidecar's Serena configuration. Prints what changed and what already matched. `--dry-run` prints the plan and changes nothing. |
-| `hermes serena up [--yes]` | Creates the sidecar from the configured image: pulls it when the host lacks it, prepares the Serena home on the host from the image's own template, mounts every repository at the same path, and runs the shared instance as the container's command. `--yes` replaces a container that runs another image. |
+| `hermes serena setup` · `/serena setup` | With no settings file: creates it from the example and asks for the deployment's values. Then, idempotently: registers the `serena` MCP server in every coding-agent profile with the shape its role needs, enables the plugin in each, sets the dashboard keys in the sidecar's Serena configuration, and offers to bring the sidecar up. Prints what changed and what already matched. `--dry-run` prints the plan and changes nothing. |
+| `hermes serena config` · `/serena config` | Reruns the questions with every answer prefilled from `config.yaml`, writes the file, wires the profiles again. |
+| `hermes serena up [--yes] [--publish]` | Creates the sidecar from the configured image: pulls it when the host lacks it, prepares the Serena home on the host from the image's own template, mounts every repository at the same path, and runs the shared instance as the container's command. `--publish` publishes the dashboard range at creation; `--yes` replaces a container that runs another image. |
 | `hermes serena down [--yes]` | Removes the sidecar. |
 | `hermes serena status` · `/serena status` | Lists every live Serena instance on the sidecar: project, port, dashboard URL, active context, tool count. |
 | `hermes serena dashboard [PROJECT]` · `/serena dashboard` | Prints the dashboard URL of one instance, or of all of them. `dashboard on` and `dashboard off` publish or withdraw the dashboard port range on the docker host. |
@@ -79,12 +80,18 @@ The settings fall into four groups:
 
 ```bash
 hermes plugins install <owner>/hermes-plugin-serena --enable
-cp <hermes-home>/plugins/hermes-plugin-serena/config.example.yaml <hermes-home>/plugins/hermes-plugin-serena/config.yaml
-hermes serena setup --dry-run && hermes serena setup
+hermes serena setup
 ```
 
+With no settings file, `setup` creates `config.yaml` from the example and asks for the deployment's
+values — how Serena runs (an image it pulls and brings up, or a container that already exists), the
+repositories, which profiles get the tools, the dashboards — then wires every configured profile
+and offers to bring the sidecar up, publishing the dashboard ports if you say so. `/serena setup`
+asks the same questions through choice prompts. `hermes serena config` reruns the questions later,
+every one prefilled with the current value.
+
 The plugin is written against the plugin API verified on Hermes 1.0.6 (`register_command`,
-`register_cli_command`, `register_skill`).
+`register_cli_command`, `register_skill`, `ask_choice`).
 
 ## Development
 

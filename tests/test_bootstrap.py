@@ -86,12 +86,12 @@ class BootstrapTests(unittest.TestCase):
     def tearDown(self) -> None:
         self.tmp.cleanup()
 
-    def _up(self, docker: FakeDocker, assume_yes: bool = False, answers=lambda *a: True, **overrides) -> tuple[int, list[str], list[str]]:
+    def _up(self, docker: FakeDocker, assume_yes: bool = False, answers=lambda *a: True, publish_range: bool = False, **overrides) -> tuple[int, list[str], list[str]]:
         out: list[str] = []
         err: list[str] = []
         settings = support.settings(**{**self.settings.__dict__, **overrides}) if overrides else self.settings
         code = self.bootstrap.up(settings, assume_yes, out.append, err.append, runner=docker, answers=answers,
-                                 sleep=lambda seconds: None, clock=_Clock(), host_root=self.root)
+                                 sleep=lambda seconds: None, clock=_Clock(), host_root=self.root, publish_range=publish_range)
         return code, out, err
 
     def test_shared_command_is_the_http_server_on_the_shared_port(self) -> None:
@@ -175,6 +175,15 @@ class BootstrapTests(unittest.TestCase):
         code, _, err = self._up(docker)
         self.assertEqual(code, 0, err)
         self.assertEqual(docker.of("docker", "pull"), [])
+        self.assertNotIn("127.0.0.1:24282-24283:24282-24283/tcp", docker.of("docker", "run", "-d")[0])
+
+    def test_publish_at_creation_adds_the_range_binding(self) -> None:
+        docker = FakeDocker()
+        code, _, err = self._up(docker, publish_range=True)
+        self.assertEqual(code, 0, err)
+        run = docker.of("docker", "run", "-d")[0]
+        self.assertIn("127.0.0.1:24282-24283:24282-24283/tcp", run)
+        self.assertLess(run.index("--publish"), run.index(IMAGE))
 
     def test_a_container_on_the_configured_image_is_left_alone(self) -> None:
         docker = FakeDocker(existing=support.definition())

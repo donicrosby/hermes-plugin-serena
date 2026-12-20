@@ -20,25 +20,25 @@ SKILL_DESCRIPTION = (
     "rename_symbol, replace_symbol_body, get_symbols_overview) or when a Serena instance, its "
     "dashboard or the per-profile wiring needs setting up, checking or stopping."
 )
-ARGS_HINT = ("[setup [--dry-run] | status | up [--yes] | down [--yes] | dashboard [PROJECT [--port PORT] | on [--yes] "
-             "| off [--yes]] | stop PROJECT [--port PORT]]")
+ARGS_HINT = ("[setup [--dry-run] | config [--dry-run] | status | up [--yes] [--publish] | down [--yes] | "
+             "dashboard [PROJECT [--port PORT] | on [--yes] | off [--yes]] | stop PROJECT [--port PORT]]")
 
 
 def register(ctx) -> None:
     ctx.register_command(
-        "serena", cli.make_slash_handler(),
-        description="Serena: wire every coding profile (setup), bring the sidecar up from its image (up), list "
-                    "live instances (status), print dashboard URLs or publish them (dashboard), stop a stale "
-                    "instance (stop), remove the sidecar (down)",
+        "serena", cli.make_slash_handler(ctx),
+        description="Serena: wire every coding profile (setup), configure the plugin (config), bring the sidecar up "
+                    "from its image (up), list live instances (status), print dashboard URLs or publish them "
+                    "(dashboard), stop a stale instance (stop), remove the sidecar (down)",
         args_hint=ARGS_HINT,
     )
     ctx.register_cli_command(
         name="serena", help="Serena for every coding profile: setup, live instances, dashboards",
         setup_fn=cli.setup_parser, handler_fn=cli.handle,
-        description="Register the serena MCP server in every configured coding-agent profile, list "
-                    "the live instances on the sidecar with their dashboards, publish or withdraw "
-                    "the dashboard ports, stop a stale instance. Settings live in config.yaml "
-                    "beside the manifest.",
+        description="Create and configure the settings on first run, register the serena MCP server in every "
+                    "configured coding-agent profile, bring the sidecar up from its image, list the live "
+                    "instances with their dashboards, publish or withdraw the dashboard ports, stop a stale "
+                    "instance. Settings live in config.yaml beside the manifest.",
     )
     # Last, and guarded: a skill that fails to register must never take the commands down.
     try:

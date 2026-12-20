@@ -27,7 +27,7 @@ class CliTests(unittest.TestCase):
         parser = self.cli._Parser(prog="hermes serena")
         self.cli.setup_parser(parser)
         actions = [action for action in parser._actions if getattr(action, "choices", None)]
-        self.assertEqual(sorted(actions[0].choices), ["dashboard", "down", "setup", "status", "stop", "up"])
+        self.assertEqual(sorted(actions[0].choices), ["config", "dashboard", "down", "setup", "status", "stop", "up"])
         self.assertTrue(all(getattr(action, "func", None) is self.cli.handle for action in parser._actions if hasattr(action, "func")))
 
     def test_missing_settings_are_reported_with_the_example_to_copy(self) -> None:
@@ -37,7 +37,9 @@ class CliTests(unittest.TestCase):
         self.assertIn("config.example.yaml", text)
 
     def test_slash_handler_splits_arguments_like_a_shell(self) -> None:
-        handler = self.cli.make_slash_handler()
+        class Ctx:
+            ask_choice = None
+        handler = self.cli.make_slash_handler(Ctx())
         self.assertIsInstance(handler('dashboard "example project"'), str)
         self.assertIn("error:", handler("status"))
 

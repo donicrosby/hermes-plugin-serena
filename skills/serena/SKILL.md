@@ -39,11 +39,14 @@ manage the instances.
 
 ## Management
 
-- `hermes serena setup [--dry-run]` wires every configured profile. It is
-  idempotent; run it again after the plugin's `config.yaml` changes.
-- `hermes serena up [--yes]` creates the sidecar from the configured image
-  (pulling it when the host lacks it) and reports the shared endpoint; it
-  prints the `serena_bin` to set when the image keeps Serena off `docker exec`'s
+- `hermes serena setup [--dry-run]` creates and configures the settings on
+  first run and wires every configured profile. It is idempotent; run it
+  again after the plugin's `config.yaml` changes. `hermes serena config`
+  reruns the questions prefilled.
+- `hermes serena up [--yes] [--publish]` creates the sidecar from the
+  configured image (pulling it when the host lacks it; `--publish` publishes
+  the dashboard range at creation) and reports the shared endpoint; it prints
+  the `serena_bin` to set when the image keeps Serena off `docker exec`'s
   path. `hermes serena down [--yes]` removes the sidecar.
 - `hermes serena dashboard [PROJECT [--port PORT]] | on [--yes] | off [--yes]`
   prints dashboard URLs, or publishes or withdraws the port range on the
