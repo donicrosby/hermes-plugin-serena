@@ -12,7 +12,7 @@
 ## 3. Bootstrap follow-through
 
 - [x] 3.1 `up --publish` publishes the range at creation — gate: a unit test checks the binding in the run arguments — met: `tests/test_bootstrap.py` (`run_arguments` with the range) and the `--publish` flag on the command
-- [x] 3.2 The flow writes the discovered executable path back and wires the profiles again — gate: a unit test with a fake runner checks the written value and the second wiring — met: `test_follow_through_writes_the_executable_path_back_and_wires_again`
+- [x] 3.2 Setup writes the discovered executable path back before it wires the profiles — gate: a unit test with a fake runner checks the written value and that the sidecar is created first — met: `test_bring_up_pulls_first_and_writes_the_executable_path_back`, and the first-run test checks the creation precedes the wiring
 
 ## 4. Close
 

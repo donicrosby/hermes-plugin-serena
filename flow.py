@@ -18,7 +18,7 @@ from typing import Callable, Mapping
 
 import yaml
 
-from . import bootstrap, config, publish, serena_config, setup
+from . import bootstrap, config, publish
 
 MODE_IMAGE = "image"
 MODE_EXISTING = "existing"
@@ -119,7 +119,10 @@ class ScriptedAsk(Ask):
     def choose(self, question: str, options: list[tuple[str, str]], default: str) -> str:
         self.questions.append(question)
         self.defaults.append(default)
-        return self.answers.pop(0) if self.answers else default
+        if not self.answers:
+            return default
+        answer = self.answers.pop(0)
+        return answer if answer in {value for value, _ in options} else default
 
     def text(self, question: str, default: str | None) -> str:
         self.questions.append(question)
@@ -133,7 +136,8 @@ class ScriptedAsk(Ask):
         self.defaults.append(default)
         if not self.answers:
             return default
-        return self.answers.pop(0).lower() in ("y", "yes", "true")
+        answer = self.answers.pop(0)
+        return default if not answer else answer.lower() in ("y", "yes", "true")
 
 
 def detected_profiles(home: Path) -> list[str]:
@@ -258,7 +262,7 @@ def run(seed: Mapping, ask: Ask, home: Path, plugin_dir: Path, out: Callable[[st
     return mapping
 
 
-def follow_through(
+def bring_up(
     settings: config.Settings,
     plugin_dir: Path,
     ask: Ask,
@@ -271,22 +275,63 @@ def follow_through(
     answers: Callable[[str, int, str, float], bool] = publish.endpoint_answers,
     sleep: Callable[[float], None] = time.sleep,
     clock: Callable[[], float] = time.monotonic,
-) -> int:
-    """After the wiring: bring the sidecar up when it is an image, write the executable path back, wire again."""
+) -> tuple[int, config.Settings | None]:
+    """Make sure the sidecar exists before anything is wired to it.
+
+    Returns the exit code and the settings to wire (reloaded when the executable
+    path was written back), or None when nothing should be wired.
+    """
+    existing = publish.inspect_or_none(runner, settings.container)
     if not settings.image:
-        return 0
-    if not ask.confirm("Bring the sidecar up now (pulls the image when the host lacks it)?", default=True):
-        return 0
-    code = bootstrap.up(settings, assume_yes=False, out=out, err=err, runner=runner, publish_range=publish_range,
-                        host_root=host_root, answers=answers, sleep=sleep, clock=clock)
+        if existing is None:
+            err(f"error: no container named {settings.container} and no image configured; set `image` so "
+                f"`setup` can create the sidecar, or create a container of that name")
+            return 1, None
+        return 0, settings
+    if existing is not None and str((existing.get("Config") or {}).get("Image") or "") == settings.image:
+        code = 0
+    else:
+        assume_yes = False
+        if existing is not None:
+            current = (existing.get("Config") or {}).get("Image")
+            if not ask.confirm(f"{settings.container} runs {current}, not {settings.image}; recreate it from "
+                               f"{settings.image}? Every live instance is interrupted.", default=False):
+                out(f"{settings.container}: keeping the container that exists; the profiles are wired to it.")
+                return 0, settings
+            assume_yes = True
+        elif not ask.confirm(f"No container named {settings.container}; pull {settings.image} and create it now?",
+                             default=True):
+            err(f"error: no sidecar to wire the profiles to; run `hermes serena up` and `setup` again")
+            return 1, None
+        code = bootstrap.up(settings, assume_yes=assume_yes, out=out, err=err, runner=runner,
+                            publish_range=publish_range, host_root=host_root, answers=answers, sleep=sleep, clock=clock)
     if code != 0:
-        return code
+        return code, None
     hint = bootstrap.executable_hint(runner, settings)
     if hint and hint != settings.serena_bin:
         mapping = current_mapping(plugin_dir)
         mapping["serena_bin"] = hint
         write(mapping, plugin_dir / config.CONFIG_FILE)
-        out(f"Set serena_bin to {hint} in {plugin_dir / config.CONFIG_FILE}; wiring the profiles again.")
-        settings = config.load(plugin_dir, home=home)
-        return setup.run(settings, plugin_dir, False, out, err, runner=runner, home=home)
-    return 0
+        out(f"Set serena_bin to {hint} in {plugin_dir / config.CONFIG_FILE}.")
+        return 0, config.load(plugin_dir, home=home)
+    return 0, settings
+
+
+def offer_publish(
+    settings: config.Settings,
+    ask: Ask,
+    out: Callable[[str], None],
+    err: Callable[[str], None],
+    runner: publish.Runner = publish.real_runner,
+    answers: Callable[[str, int, str, float], bool] = publish.endpoint_answers,
+    sleep: Callable[[float], None] = time.sleep,
+    clock: Callable[[], float] = time.monotonic,
+) -> int:
+    """After the wiring: publish the dashboard range when it is not published and the operator agrees."""
+    if not settings.image or publish.range_published(publish.inspect_or_none(runner, settings.container), settings):
+        return 0
+    if not ask.confirm(f"Publish the dashboard ports on {settings.dashboard_host} now? It recreates the sidecar, "
+                       "interrupting every live instance.", default=False):
+        return 0
+    return publish.run(settings, enable=True, assume_yes=True, out=out, err=err, runner=runner,
+                       answers=answers, sleep=sleep, clock=clock)

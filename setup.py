@@ -170,6 +170,7 @@ def run(
     enable_plugin = _enable_plugin if enable_plugin is None else enable_plugin
 
     plans = plan(settings, home, plugin_name, launcher_path)
+    missing_sidecar = publish.inspect_or_none(runner, settings.container) is None
     for item in plans:
         if item.entry is None:
             out(f"{item.name}: excluded")
@@ -177,7 +178,7 @@ def run(
         if not item.changes:
             out(f"{item.name}: mcp entry unchanged ({_describe_entry(item.entry)}); plugin already enabled")
             continue
-        if dry_run:
+        if dry_run or missing_sidecar:
             if item.entry_changes:
                 out(f"{item.name}: would write mcp entry -> {_describe_entry(item.entry)}")
             if item.plugin_changes:
@@ -197,10 +198,16 @@ def run(
             out(f"{item.name}: enabled plugin {plugin_name}")
     if dry_run:
         out("Dry run: nothing written to any profile.")
-
-    if publish.inspect_or_none(runner, settings.container) is None:
-        out(f"{settings.container}: no container of that name; the Serena configuration was not touched. "
-            "Create the sidecar with `hermes serena up`.")
+    if missing_sidecar:
+        if dry_run:
+            how = (f"setup would bring it up from {settings.image}" if settings.image
+                   else "create a container of that name, or set `image` so setup can create it")
+            out(f"{settings.container}: no container of that name; {how} before wiring any profile.")
+            return 0
+        out(f"{settings.container}: no container of that name, so no profile was wired and the Serena "
+            "configuration was not touched. " + ("Run `setup` again and accept bringing it up from "
+                                               f"{settings.image}." if settings.image else
+                                               "Set `image` so `setup` can create it, or create a container of that name."))
         return 1
 
     try:

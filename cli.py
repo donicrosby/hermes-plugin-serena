@@ -155,13 +155,16 @@ def handle(
             except config.SettingsError as exc:
                 err(f"error: {exc}")
                 return 1
+        code = None
+        if not dry_run:
+            code, settings = flow.bring_up(settings, root, ask, home, out, err, runner=runner, host_root=host_root,
+                                           answers=answers, sleep=sleep, clock=clock)
+            if code != 0 or settings is None:
+                return code
         code = setup.run(settings, root, dry_run, out, err, runner=runner, home=home)
         if code != 0 or dry_run:
             return code
-        publish_range = ask.confirm(f"Publish the dashboard ports on {settings.dashboard_host} at creation?",
-                                    default=False) if settings.image else False
-        return flow.follow_through(settings, root, ask, home, out, err, runner=runner, publish_range=publish_range,
-                                   host_root=host_root, answers=answers, sleep=sleep, clock=clock)
+        return flow.offer_publish(settings, ask, out, err, runner=runner, answers=answers, sleep=sleep, clock=clock)
 
     try:
         settings = config.load(root, home=home)

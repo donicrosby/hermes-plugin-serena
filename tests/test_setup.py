@@ -160,15 +160,27 @@ class SetupTests(unittest.TestCase):
         self.assertIn("coder: excluded", out)
         self.assertNotIn(self.home / "profiles" / "coder", writes)
 
-    def test_a_missing_sidecar_is_named_and_nothing_of_its_configuration_is_touched(self) -> None:
+    def test_a_missing_sidecar_wires_nothing_and_names_the_fix(self) -> None:
         self.docker.container_exists = False
         out: list[str] = []
         err: list[str] = []
         code = self._run(out, err, write_entry=self._real_write, enable_plugin=self._real_enable)
         self.assertEqual(code, 1)
-        self.assertTrue(any("hermes serena up" in line for line in out))
+        self.assertTrue(any("Set `image`" in line for line in out))
         self.assertEqual(self.docker.writes, [])
-        self.assertTrue(any("wrote mcp entry" in line for line in out))
+        self.assertFalse(any("wrote mcp entry" in line for line in out))
+        self.assertTrue(any("would write mcp entry" in line for line in out))
+
+    def test_a_dry_run_with_a_missing_sidecar_prints_the_plan_and_succeeds(self) -> None:
+        self.docker.container_exists = False
+        out: list[str] = []
+        err: list[str] = []
+        code = self.setup.run(support.settings(image="ghcr.io/oraios/serena:latest", serena_home="/srv/serena"),
+                              self.plugin_dir, True, out.append, err.append, runner=self.docker, home=self.home,
+                              write_entry=lambda home, entry: (True, ""), enable_plugin=lambda home, name: (True, ""))
+        self.assertEqual(code, 0)
+        self.assertTrue(any("setup would bring it up from" in line for line in out))
+        self.assertFalse(any("wrote mcp entry" in line for line in out))
 
 
 class _FakeDocker:
@@ -178,9 +190,16 @@ class _FakeDocker:
 
     def __call__(self, command, stdin_text):
         if command[:2] == ["docker", "inspect"]:
-            if getattr(self, "container_exists", True):
+            if getattr(self, "container_exists", True) or getattr(self, "created", False):
                 return 0, support.inspect_json(support.definition()), ""
             return 1, "", "No such object"
+        if command[:3] == ["docker", "run", "-d"]:
+            self.created = True
+            return 0, "newcontainer", ""
+        if command[:2] == ["docker", "pull"] or command[:3] == ["docker", "image", "inspect"]:
+            return 0, "[]", ""
+        if command[:2] == ["docker", "exec"] and any("command -v" in part for part in command):
+            return 0, "", ""
         if "-i" in command:
             self.writes.append(stdin_text or "")
             self.text = stdin_text or ""

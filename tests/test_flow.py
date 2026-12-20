@@ -50,6 +50,18 @@ class FlowTests(unittest.TestCase):
     def tearDown(self) -> None:
         self._home.cleanup()
 
+    def _configured(self, **overrides) -> "config.Settings":
+        """Write the example's settings (optionally overridden) and load them."""
+        mapping = self.flow.example_mapping(self.plugin_dir)
+        mapping["profiles"]["workers"] = ["coder", "planner"]
+        for key, value in overrides.items():
+            if value is None:
+                mapping.pop(key, None)
+            else:
+                mapping[key] = value
+        self.flow.write(mapping, self.plugin_dir / "config.yaml")
+        return self.plugin.config.load(self.plugin_dir, home=self.home)
+
     def test_detected_profiles_list_the_home(self) -> None:
         self.assertEqual(self.flow.detected_profiles(self.home), ["default", "coder", "planner"])
 
@@ -128,34 +140,75 @@ class FlowTests(unittest.TestCase):
         self.assertEqual(first_choices[0]["value"], "image")
         self.assertTrue(any("keep" in str(choices[0]["label"]) for _, choices in seen))
 
-    def test_follow_through_writes_the_executable_path_back_and_wires_again(self) -> None:
+    def test_bring_up_pulls_first_and_writes_the_executable_path_back(self) -> None:
         mapping = self.flow.run(self.seed, self.flow.ScriptedAsk([]), self.home, self.plugin_dir, lambda line: None,
                                 runner=FakeDocker())
         mapping["network"] = "hermes_net"
         self.flow.write(mapping, self.plugin_dir / "config.yaml")
         settings = self.plugin.config.load(self.plugin_dir, home=self.home)
         docker = FakeDocker(exec_resolves=False, serena_path="/ws/.venv/bin/serena")
-        real_call = docker.__call__
-
-        def runner(command, stdin_text):
-            # The wiring step reads the sidecar's configuration through docker exec; the executable
-            # preflight (a "command -v" argument) goes to the bootstrap fake.
-            if command[:2] == ["docker", "exec"] and not any("command -v" in part for part in command):
-                if "-i" in command:
-                    return 0, "", ""
-                return 0, support.SAMPLE_SERENA_CONFIG, ""
-            return real_call(command, stdin_text)
         out: list[str] = []
         err: list[str] = []
-        clock = _Clock()
-        with mock.patch.object(self.plugin.setup, "_write_entry", lambda home, entry: (True, "")), \
-                mock.patch.object(self.plugin.setup, "_enable_plugin", lambda home, name: (True, "")):
-            code = self.flow.follow_through(settings, self.plugin_dir, self.flow.ScriptedAsk(["y"]), self.home,
-                                            out.append, err.append, runner=runner, host_root=self._home.base,
-                                            answers=lambda *a: True, sleep=lambda seconds: None, clock=clock)
-        self.assertEqual(code, 0, err)
+        ask = self.flow.ScriptedAsk(["y"])  # pull and create it now
+        code, wired = self.flow.bring_up(settings, self.plugin_dir, ask, self.home, out.append, err.append,
+                                         runner=docker, host_root=self._home.base, answers=lambda *a: True,
+                                         sleep=lambda seconds: None, clock=_Clock())
+        self.assertEqual((code, wired is not None), (0, True), err)
+        self.assertEqual(len(docker.of("docker", "run", "-d")), 1)  # before anything is wired
         self.assertEqual(self.flow.current_mapping(self.plugin_dir)["serena_bin"], "/ws/.venv/bin/serena")
-        self.assertTrue(any("wiring the profiles again" in line for line in out))
+        self.assertEqual(wired.serena_bin, "/ws/.venv/bin/serena")
+        self.assertTrue(any("Set serena_bin" in line for line in out))
+
+    def test_bring_up_leaves_a_sidecar_on_the_configured_image_alone(self) -> None:
+        existing = support.definition()
+        existing["Config"]["Image"] = "ghcr.io/oraios/serena:latest"
+        docker = FakeDocker(existing=existing)
+        settings = self._configured()
+        code, wired = self.flow.bring_up(settings, self.plugin_dir, self.flow.ScriptedAsk([]), self.home,
+                                         lambda line: None, lambda line: None, runner=docker)
+        self.assertEqual((code, wired is settings), (0, True))
+        self.assertEqual(docker.of("docker", "pull"), [])
+        self.assertEqual(docker.of("docker", "run", "-d"), [])
+
+    def test_bring_up_wires_to_the_container_that_exists_when_recreation_is_declined(self) -> None:
+        docker = FakeDocker(existing=support.definition())  # runs another image
+        settings = self._configured()
+        out: list[str] = []
+        code, wired = self.flow.bring_up(settings, self.plugin_dir, self.flow.ScriptedAsk(["n"]), self.home,
+                                         out.append, lambda line: None, runner=docker)
+        self.assertEqual((code, wired is settings), (0, True))
+        self.assertTrue(any("keeping the container that exists" in line for line in out))
+        self.assertEqual(docker.of("docker", "rm"), [])
+
+    def test_bring_up_refuses_without_an_image_or_a_container(self) -> None:
+        settings = self._configured(image=None, network=None, serena_home=None)
+        err: list[str] = []
+        code, wired = self.flow.bring_up(settings, self.plugin_dir, self.flow.ScriptedAsk([]), self.home,
+                                         lambda line: None, err.append, runner=FakeDocker())
+        self.assertEqual((code, wired), (1, None))
+        self.assertTrue(any("set `image`" in line for line in err))
+
+    def test_bring_up_stops_when_the_offer_is_declined(self) -> None:
+        settings = self._configured()
+        err: list[str] = []
+        docker = FakeDocker()
+        code, wired = self.flow.bring_up(settings, self.plugin_dir, self.flow.ScriptedAsk(["n"]), self.home,
+                                         lambda line: None, err.append, runner=docker)
+        self.assertEqual((code, wired), (1, None))
+        self.assertEqual(docker.of("docker", "run", "-d"), [])
+
+    def test_offer_publish_recreates_only_with_consent(self) -> None:
+        settings = self._configured()
+        docker = FakeDocker(existing=support.definition())
+        self.assertEqual(self.flow.offer_publish(settings, self.flow.ScriptedAsk(["n"]), lambda line: None,
+                                                 lambda line: None, runner=docker), 0)
+        self.assertEqual(docker.of("docker", "rm"), [])
+        docker = FakeDocker(existing=support.definition())
+        self.assertEqual(self.flow.offer_publish(settings, self.flow.ScriptedAsk(["y"]), lambda line: None,
+                                                 lambda line: None, runner=docker, answers=lambda *a: True,
+                                                 sleep=lambda s: None, clock=_Clock()), 0)
+        run = docker.of("docker", "run", "-d")[0]
+        self.assertIn("127.0.0.1:24282-24331:24282-24331/tcp", run)  # the example's range
 
 
 class _Clock:
@@ -203,11 +256,13 @@ class FirstRunTests(unittest.TestCase):
         self.assertFalse((self.plugin_dir / "config.yaml").exists())
         self.assertTrue(any("--dry-run" in line for line in err))
 
-    def test_setup_first_run_configures_then_wires(self) -> None:
+    def test_setup_first_run_configures_brings_the_sidecar_up_then_wires(self) -> None:
         out: list[str] = []
         err: list[str] = []
-        # Sixteen questions take their defaults; publishing at creation and bringing the sidecar up are declined.
-        ask = self.flow.ScriptedAsk([""] * 16 + ["n", "n"])
+        # Sixteen questions take their defaults; pulling and creating the sidecar is accepted (the default),
+        # publishing the ports afterwards is declined.
+        ask = self.flow.ScriptedAsk([""] * 16 + ["", "n"])
+        self.docker.container_exists = False
         with mock.patch.dict(os.environ, {"HERMES_HOME": str(self.home)}), \
                 mock.patch.object(self.plugin.setup, "_write_entry", lambda home, entry: (True, "")), \
                 mock.patch.object(self.plugin.setup, "_enable_plugin", lambda home, name: (True, "")):
@@ -217,8 +272,26 @@ class FirstRunTests(unittest.TestCase):
         self.assertEqual(code, 0, err)
         self.assertTrue((self.plugin_dir / "config.yaml").is_file())
         self.assertTrue(any("starting from" in line for line in out))
+        self.assertTrue(any("creating from" in line for line in out))
         self.assertTrue(any("wrote mcp entry" in line for line in out))
         self.assertTrue(any("dashboard configuration" in line for line in out))
+        self.assertLess(next(i for i, line in enumerate(out) if "creating from" in line),
+                        next(i for i, line in enumerate(out) if "wrote mcp entry" in line))
+
+    def test_setup_wires_nothing_when_the_sidecar_offer_is_declined(self) -> None:
+        self.docker.container_exists = False
+        mapping = self.flow.example_mapping(self.plugin_dir)
+        mapping["profiles"]["workers"] = ["coder", "planner"]
+        self.flow.write(mapping, self.plugin_dir / "config.yaml")
+        out: list[str] = []
+        err: list[str] = []
+        with mock.patch.dict(os.environ, {"HERMES_HOME": str(self.home)}), \
+                mock.patch.object(self.plugin.setup, "_write_entry", lambda home, entry: (True, "")):
+            code = self.cli.handle(self._args(["setup"]), out.append, err.append, plugin_dir=self.plugin_dir,
+                                   ask=self.flow.ScriptedAsk(["n"]), runner=self.docker)
+        self.assertEqual(code, 1)
+        self.assertFalse(any("wrote mcp entry" in line for line in out))
+        self.assertTrue(any("hermes serena up" in line for line in err))
 
     def test_config_reruns_the_flow_prefilled(self) -> None:
         mapping = self.flow.example_mapping(self.plugin_dir)

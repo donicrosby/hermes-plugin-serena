@@ -40,9 +40,10 @@ manage the instances.
 ## Management
 
 - `hermes serena setup [--dry-run]` creates and configures the settings on
-  first run and wires every configured profile. It is idempotent; run it
-  again after the plugin's `config.yaml` changes. `hermes serena config`
-  reruns the questions prefilled.
+  first run, brings the sidecar up when an image is configured (pulling it
+  when the host lacks it), then wires every configured profile. It is
+  idempotent; run it again after the plugin's `config.yaml` changes.
+  `hermes serena config` reruns the questions prefilled.
 - `hermes serena up [--yes] [--publish]` creates the sidecar from the
   configured image (pulling it when the host lacks it; `--publish` publishes
   the dashboard range at creation) and reports the shared endpoint; it prints

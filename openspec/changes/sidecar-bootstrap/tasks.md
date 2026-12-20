@@ -9,7 +9,7 @@
 
 - [x] 2.1 Write `bootstrap.py`: the derived definition, the command, the home preparation, the read-only seed — gate: unit tests with a fake runner check the run arguments (name, network, restart policy, mounts at identical paths, environment, image, command), the template read through a one-off container, the seeding rules — met: `tests/test_bootstrap.py` (definition, command, home resolution, home preparation, read-only seed)
 - [x] 2.2 Write `up` and `down`: the image check and pull, the existing-container cases, the verification — gate: unit tests with a fake runner cover a first run, an image already present, a container on the configured image, a container on another image with and without `--yes`, a pull failure, an endpoint that never answers, and `down` with and without `--yes` — met: `tests/test_bootstrap.py` (16 tests); the endpoint wait is `publish.verify`, shared with `dashboard on`
-- [x] 2.3 Wire `up` and `down` into the command group and make `setup` name `up` when the sidecar is missing — gate: the parser lists both; a unit test proves the hint — met: `tests/test_cli.py` lists six subcommands; `tests/test_setup.py` proves the hint and that nothing of the sidecar's configuration is touched
+- [x] 2.3 Wire `up` and `down` into the command group and make `setup` bring the sidecar up before it wires any profile — gate: the parser lists both; unit tests prove nothing is wired without a sidecar and that a dry run prints the plan — met: `tests/test_cli.py` lists the subcommands; `tests/test_setup.py` proves nothing is wired and the dry run's plan; `tests/test_flow.py` covers the offers (`bring_up`)
 
 ## 3. Live
 

@@ -26,7 +26,7 @@ dashboards are unreachable by default.
 
 | Command | Effect |
 | --- | --- |
-| `hermes serena setup` · `/serena setup` | With no settings file: creates it from the example and asks for the deployment's values. Then, idempotently: registers the `serena` MCP server in every coding-agent profile with the shape its role needs, enables the plugin in each, sets the dashboard keys in the sidecar's Serena configuration, and offers to bring the sidecar up. Prints what changed and what already matched. `--dry-run` prints the plan and changes nothing. |
+| `hermes serena setup` · `/serena setup` | With no settings file: creates it from the example and asks for the deployment's values. Then brings the sidecar up when an image is configured (pulling it when the host lacks it) so no profile is ever pointed at nothing, and, idempotently: registers the `serena` MCP server in every coding-agent profile with the shape its role needs, enables the plugin in each, sets the dashboard keys in the sidecar's Serena configuration, and offers to publish the ports. Prints what changed and what already matched. `--dry-run` prints the plan and changes nothing. |
 | `hermes serena config` · `/serena config` | Reruns the questions with every answer prefilled from `config.yaml`, writes the file, wires the profiles again. |
 | `hermes serena up [--yes] [--publish]` | Creates the sidecar from the configured image: pulls it when the host lacks it, prepares the Serena home on the host from the image's own template, mounts every repository at the same path, and runs the shared instance as the container's command. `--publish` publishes the dashboard range at creation; `--yes` replaces a container that runs another image. |
 | `hermes serena down [--yes]` | Removes the sidecar. |
@@ -85,10 +85,10 @@ hermes serena setup
 
 With no settings file, `setup` creates `config.yaml` from the example and asks for the deployment's
 values — how Serena runs (an image it pulls and brings up, or a container that already exists), the
-repositories, which profiles get the tools, the dashboards — then wires every configured profile
-and offers to bring the sidecar up, publishing the dashboard ports if you say so. `/serena setup`
-asks the same questions through choice prompts. `hermes serena config` reruns the questions later,
-every one prefilled with the current value.
+repositories, which profiles get the tools, the dashboards — then brings the sidecar up when an
+image is configured (pulling it when the host lacks it), wires every configured profile, and offers
+to publish the dashboard ports. `/serena setup` asks the same questions through choice prompts.
+`hermes serena config` reruns the questions later, every one prefilled with the current value.
 
 The plugin is written against the plugin API verified on Hermes 1.0.6 (`register_command`,
 `register_cli_command`, `register_skill`, `ask_choice`).

@@ -12,7 +12,7 @@ inside it the docker socket answers which networks the gateway is on.
 
 - One flow, one set of questions, behind both surfaces.
 - The written file is the settings the questions produced, nothing more.
-- The flow ends in the ordinary `setup`, not in a second wiring path.
+- The flow ends in the ordinary `setup`, which brings the sidecar up before it wires anything.
 
 ## Decisions
 
@@ -42,6 +42,17 @@ question has no default and says why the network matters: the gateway reaches th
 `up` learns where the image keeps Serena when `serena_bin` is a bare name the container cannot
 resolve. The flow writes that path into `serena_bin` and wires the profiles again, so the first
 worker session does not fail on it.
+
+### Setup brings the sidecar up before it wires the profiles
+
+With an image configured and no sidecar, `setup` offers to pull the image and create the sidecar
+first; a profile is never pointed at a container that does not exist. It then writes the
+executable path the image reveals back into `serena_bin`, wires the profiles, sets the sidecar's
+dashboard keys, and offers to publish the ports. When no image is configured and the container is
+missing, nothing is wired and the fix is named.
+
+Discarded: wiring first and bringing the sidecar up afterwards. Between the two steps every new
+session would hold a launcher aimed at nothing.
 
 ### `--publish` publishes at creation
 
