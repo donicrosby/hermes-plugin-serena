@@ -1,0 +1,15 @@
+# Local hooks only: no remote hook repositories, so the checks run offline and behind any
+# credential wall. Run with: uvx --from pre-commit pre-commit run --all-files
+repos:
+  - repo: local
+    hooks:
+      - id: openspec-validate
+        name: OpenSpec store validates strictly
+        entry: scripts/openspec-validate.sh
+        language: system
+        pass_filenames: false
+        files: ^openspec/
+      - id: file-hygiene
+        name: File hygiene (trailing whitespace, carriage returns, final newline)
+        entry: scripts/check-file-hygiene.sh
+        language: system

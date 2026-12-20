@@ -1,0 +1,6 @@
+# Deployment settings live beside the manifest and are never committed; config.example.yaml
+# documents them.
+/config.yaml
+
+__pycache__/
+*.py[cod]

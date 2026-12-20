@@ -1,0 +1,45 @@
+schema: spec-driven
+
+context: |
+  A Hermes Agent plugin written in Python. The repository is the plugin: `plugin.yaml` sits at
+  the root. There are no runtime dependencies beyond what the gateway already ships.
+
+  - `launcher.py` runs as a stdio MCP child of the gateway under a stripped environment. It uses
+    the standard library only and takes its settings as arguments. Its stdout belongs to the MCP
+    protocol; every diagnostic goes to stderr.
+  - The other modules run inside the gateway process. They register the `/serena` slash command
+    and the `hermes serena` command group behind one handler.
+  - Every deployment value comes from the plugin's `config.yaml`; `config.example.yaml` documents
+    it. Code, tests and documents never name a host, path, container, user or profile that exists
+    only on one machine; examples read as examples.
+  - One sidecar container runs every Serena process, so every dashboard binds inside that
+    container. The dashboard listen address is widened inside the container and the port range is
+    published on the docker host's loopback interface only.
+  - The instance list is built by probing the dashboards. No registry is written.
+  - The shared instance is read-only. Per-worktree instances are edit-capable and die with the
+    session that started them.
+  - Expected failures return a reason that the CLI prints with a nonzero exit code. No panics and
+    no asserts as error handling.
+  - Tests run offline with the standard library's unittest. Docker and HTTP are faked at a seam:
+    a runner or fetcher function the caller injects.
+
+rules:
+  proposal:
+    - "State what is out of scope under a Non-goals heading"
+    - "Name the user-visible surface: the commands, their arguments and their outputs"
+    - "Operations that interrupt running work are named under Impact"
+  design:
+    - "List every alternative considered and why it was discarded"
+    - "Flag any change to how instances are discovered, exposed or stopped"
+    - "Record a decision with its mechanism, undated, never as a history entry"
+  tasks:
+    - "Each task is independently verifiable and names its gate"
+    - "A live step names the deployment evidence it leaves"
+    - "The last task runs the spec gate and the pre-commit hooks, then commits"
+
+operations:
+  archive:
+    guidance:
+      - "Validate strictly first"
+      - "Archive with the CLI and --yes, never by moving a directory"
+      - "Commit and push after the archive, then watch CI"

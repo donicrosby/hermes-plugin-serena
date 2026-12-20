@@ -1,0 +1,3 @@
+# Root dotfiles never enter a build context. This file is the exception.
+.*
+!.dockerignore

@@ -1,0 +1,52 @@
+# Deployment settings for the Serena plugin.
+#
+# Copy to config.yaml beside plugin.yaml and edit. Every value here is specific to one
+# deployment; nothing in the code assumes one. Run `hermes serena setup` after changing it so
+# the profiles pick the new values up.
+
+# The container that runs every Serena process: the shared instance and the per-worktree ones.
+container: serena
+
+# The shared, read-only instance the orchestrator profile uses over streamable HTTP.
+shared:
+  url: http://serena:9121/mcp
+
+# Serena's executable inside the container. `docker exec` does not inherit the shell's PATH,
+# so an absolute path is the safe form.
+serena_bin: /opt/serena/bin/serena
+
+# Environment for a per-worktree instance inside the container: where Serena finds its global
+# configuration, and what its language servers need.
+container_env:
+  HOME: /var/lib/serena
+
+# Repositories whose tasks get a per-worktree instance: a name, the checkout path as the
+# container sees it, the directory that holds the worktrees (relative to the checkout), and
+# optionally the project's Serena configuration, seeded into a worktree's .serena/project.yml
+# when the worktree has none.
+repos:
+  - name: example
+    path: /srv/example
+    worktrees: .worktrees
+    project_config: |
+      # The semantic code tools' settings for this repository.
+      project_name: example
+      language_servers: [python]
+
+# Profiles that get the tools. The orchestrator uses the shared instance; each worker runs the
+# launcher. A profile named under exclude is never touched.
+profiles:
+  orchestrator: default
+  workers: [coder, planner, bug-hunter, sec-eng, slop-remover]
+  exclude: []
+
+# The Serena context of a per-worktree instance: the tool set Serena starts with.
+context: ide
+
+# The dashboards. Serena draws each instance's port from this range, first free first, and the
+# plugin probes the same range to list instances. `host` is the docker host interface the range is
+# published on when the dashboards are turned on.
+dashboard:
+  first_port: 24282
+  last_port: 24331
+  host: 127.0.0.1
