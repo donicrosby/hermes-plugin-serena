@@ -23,15 +23,21 @@ anything.
 - Investigation artifacts live outside the repository: probe output, scratch scripts, logs and
   session residue are never committed.
 
-## Code
+## Package
 
-- `launcher.py` runs as a stdio MCP child of the gateway under a stripped environment. It uses the
-  standard library only and takes its settings as arguments. The other modules run inside the
-  gateway and may use what it ships.
-- Every deployment value comes from the plugin's `config.yaml`; `config.example.yaml` documents it.
-  Code never names a host, path, container, user or profile.
-- Expected failures return a reason; the CLI prints it and exits nonzero. Nothing panics.
-- Python 3.11 syntax. No runtime dependency beyond what the gateway already ships.
+- This repository is a portable Agent Plugins v1 package: `plugin.json`, `mcp.json` and
+  `skills/*/SKILL.md` at the root. There is no Python, no `plugin.yaml` and no `config.yaml`.
+  A new component is one of those three or a document.
+- `mcp.json` declares the server as a stdio entry. `command` is one executable token resolved
+  on the gateway's PATH; the package documents that prerequisite and never installs it. Every
+  path in `args` and `env` begins with `${PLUGIN_ROOT}` or `${PLUGIN_DATA}`; the gateway's
+  home directory is not assumed to persist.
+- The server package is pinned by version in `mcp.json`. A pin moves together with a re-run of
+  the live tool-list probe, and the launch-line scenario of the spec moves with it.
+- No credential, and no host, path, container, user or profile that exists only on one machine,
+  appears in any file. A user's variable is forwarded only as `"NAME": "${NAME}"`.
+- A change to the launch line, the environment or the manifest is a spec change first: the
+  scenarios of `serena-mcp-declaration` name the exact arguments.
 
 ## Commits
 
@@ -39,8 +45,9 @@ anything.
   `user.name` and `user.email` in the repository; never rely on a global setting or a
   `noreply` address.
 - Subject in the imperative, 72 characters or fewer; the body says why.
-- Run `scripts/openspec-validate.sh` and `uvx --from pre-commit pre-commit run --all-files` before
-  every commit. Warnings count as failures.
+- Run `scripts/openspec-validate.sh`, `scripts/validate-plugin.sh` and
+  `uvx --from pre-commit pre-commit run --all-files` before every commit. Warnings count as
+  failures.
 
 ## Hygiene
 

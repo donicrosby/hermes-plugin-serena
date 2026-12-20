@@ -22,22 +22,22 @@ The package SHALL declare itself in a root `plugin.json` under the Agent Plugins
 
 ### Requirement: Stdio server declaration
 
-The package SHALL declare one MCP server named `serena` in a root `mcp.json` as a stdio entry whose command is `uvx` and whose arguments pin `serena-agent==2.1.0`, start the server in stdio mode with the `ide` context and no startup project, and open no browser.
+The package SHALL declare one MCP server named `serena` in a root `mcp.json` as a stdio entry whose command is `uvx` and whose arguments pin `serena-agent==2.1.0`, start the server in stdio mode with the `ide` context and the `tools` agent interface, no startup project, and open no browser.
 
 #### Scenario: Launch line
 
 - **WHEN** the `serena` entry of `mcp.json` is read
-- **THEN** its type is `stdio`, its command is `uvx`, and its arguments are exactly `--from serena-agent==2.1.0 start-mcp-server --context ide --open-web-dashboard=false`
+- **THEN** its type is `stdio`, its command is `uvx`, and its arguments are exactly `--from serena-agent==2.1.0 serena start-mcp-server --context ide --agent-interface tools --open-web-dashboard=false`
 
 #### Scenario: Hermes extension declares a timeout only
 
 - **WHEN** the `com.nousresearch.hermes` extension of `plugin.json` is read
 - **THEN** it names the server `serena` with a tool-call `timeout` of 300 seconds and no other key
 
-#### Scenario: Live tool list matches the ide context
+#### Scenario: Live tool list matches the ide context and the tools interface
 
 - **WHEN** the declared command runs with the declared environment and answers `tools/list` over stdio
-- **THEN** `activate_project` is among the tools, and none of `read_file`, `list_dir`, `find_file`, `execute_shell_command` and `create_text_file` is
+- **THEN** `activate_project` and `find_symbol` are among the tools, and none of `read_file`, `list_dir`, `find_file`, `execute_shell_command` and `create_text_file` is
 
 ### Requirement: Runtime state under plugin data
 

@@ -1,0 +1,31 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "serena",
+  "version": "0.1.0",
+  "description": "Semantic code retrieval, editing and refactoring at the symbol level through Serena's MCP server (pinned serena-agent over uvx stdio), with a skill that teaches the agent to activate a project and navigate by symbol.",
+  "author": {
+    "name": "Doni Crosby",
+    "url": "https://github.com/donicrosby"
+  },
+  "homepage": "https://github.com/donicrosby/hermes-plugin-serena",
+  "repository": "https://github.com/donicrosby/hermes-plugin-serena",
+  "license": "MIT",
+  "keywords": [
+    "serena",
+    "mcp",
+    "code-intelligence",
+    "lsp",
+    "symbol-navigation",
+    "refactoring",
+    "semantic-search"
+  ],
+  "extensions": {
+    "com.nousresearch.hermes": {
+      "servers": {
+        "serena": {
+          "timeout": 300
+        }
+      }
+    }
+  }
+}

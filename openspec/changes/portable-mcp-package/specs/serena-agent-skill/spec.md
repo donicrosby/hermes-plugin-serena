@@ -30,7 +30,7 @@ The skill SHALL refer to the server's tools by the names the server lists, and S
 
 #### Scenario: Every named tool exists
 
-- **WHEN** each backticked token in the skill that matches `mcp__serena__<name>` or `<name>` of a listed tool is compared with the live `tools/list` result
+- **WHEN** each backticked snake_case token in the skill that is not a host tool name, a parameter of a listed tool's schema or the name of the startup context is compared with the live `tools/list` result
 - **THEN** each one is in that list
 
 #### Scenario: No instance management

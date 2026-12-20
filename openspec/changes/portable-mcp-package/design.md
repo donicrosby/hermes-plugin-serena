@@ -24,7 +24,7 @@ Hermes loads a portable package's root `mcp.json` and starts each stdio entry as
 
 ### Launch through `uvx` from a version-pinned `serena-agent`
 
-Mechanism: `command` is the executable token `uvx`; the arguments are `--from serena-agent==2.1.0 start-mcp-server --context ide --open-web-dashboard=false`.
+Mechanism: `command` is the executable token `uvx`; the arguments are `--from serena-agent==2.1.0 serena start-mcp-server --context ide --agent-interface tools --open-web-dashboard=false`.
 
 Why: it needs only `uv` on the gateway's PATH and resolves the server package itself on first start, the way a server launched through `npx -y package@version` does. `uvx` reuses a cached environment, so only a pin bump rebuilds it. The pin is the newest `serena-agent` release on PyPI and is proven by the live tool-list probe.
 
@@ -45,6 +45,16 @@ Alternatives:
 - The default `desktop-app` context: ships the duplicate file and shell tools. Discarded.
 - A Hermes-specific context: more surface to maintain than the five exclusions are worth. Discarded.
 - Passing a project at startup: no single project is right for every session. Discarded.
+
+### Agent interface `tools`
+
+Mechanism: `--agent-interface tools` on the launch line.
+
+Why: with the `tools` interface every operation is a tool the host lists, annotates and lets the user switch individually, which is the switching the package exists to leave to the host. Serena's default for a fresh configuration is the `repl` interface, a single tool that runs code against Serena's API: it hides every operation behind one call, so the host cannot annotate or switch them one by one.
+
+Alternatives:
+
+- Serena's default, the `repl` interface: fewer calls per task by Serena's own account, but one tool to switch and no per-operation visibility for the host. Discarded.
 
 ### Data and caches under `${PLUGIN_DATA}`
 

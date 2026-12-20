@@ -1,0 +1,25 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/mcp.schema.json",
+  "mcpServers": {
+    "serena": {
+      "type": "stdio",
+      "command": "uvx",
+      "args": [
+        "--from",
+        "serena-agent==2.1.0",
+        "serena",
+        "start-mcp-server",
+        "--context",
+        "ide",
+        "--agent-interface",
+        "tools",
+        "--open-web-dashboard=false"
+      ],
+      "env": {
+        "SERENA_HOME": "${PLUGIN_DATA}/serena",
+        "UV_CACHE_DIR": "${PLUGIN_DATA}/uv/cache",
+        "UV_PYTHON_INSTALL_DIR": "${PLUGIN_DATA}/uv/python"
+      }
+    }
+  }
+}

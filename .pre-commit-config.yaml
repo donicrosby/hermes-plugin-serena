@@ -13,3 +13,9 @@ repos:
         name: File hygiene (trailing whitespace, carriage returns, final newline)
         entry: scripts/check-file-hygiene.sh
         language: system
+      - id: validate-plugin
+        name: Package passes the plugin catalog check
+        entry: scripts/validate-plugin.sh
+        language: system
+        pass_filenames: false
+        files: ^(plugin\.json|mcp\.json|skills/)
