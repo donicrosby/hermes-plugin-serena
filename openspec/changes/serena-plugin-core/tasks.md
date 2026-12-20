@@ -22,5 +22,5 @@
 
 ## 5. Close
 
-- [ ] 5.1 Write the bundled skill with the usage rules for the Serena tools and register it — gate: the skill loads through `skill_view` under the plugin's namespace after install
+- [x] 5.1 Write the bundled skill with the usage rules for the Serena tools and register it — gate: the skill loads through `skill_view` under the plugin's namespace after install — met: `hermes-plugin-serena:serena` is listed among the session's skills after the install
 - [x] 5.2 Run `scripts/openspec-validate.sh` and `uvx --from pre-commit pre-commit run --all-files`, then commit — gate: `openspec: OK` and every hook `Passed` — met: `openspec: OK` at the pinned release; both hooks `Passed` on the whole tracked tree

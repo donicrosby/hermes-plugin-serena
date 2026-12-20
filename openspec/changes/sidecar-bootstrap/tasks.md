@@ -1,9 +1,8 @@
 ## 1. Settings and the configuration path
 
 - [x] 1.1 Add `image`, `network`, `serena_home` and `shared.project` to the settings and the example file — gate: unit tests cover the defaults (all optional, the shared project falling back to the first repository) and the validation of each — met: `tests/test_config.py` (`test_example_file_loads_with_its_profiles_present`, `test_image_settings_are_optional_and_validated`)
-- [ ] 1.2 Resolve the sidecar's Serena configuration as Serena does: `SERENA_HOME` when the image sets it, else the home directory's `.serena` — gate: the read and write commands carry both spellings; a live read succeeds against the existing sidecar and against a one-off container of the published image
+- [x] 1.2 Resolve the sidecar's Serena configuration as Serena does: `SERENA_HOME` when the image sets it, else the home directory's `.serena` — gate: the read and write commands carry both spellings; a live read succeeds against the existing sidecar and against a one-off container of the published image — met: `tests/test_serena_config.py`; live reads succeeded against the sandbox-image sidecar and, through `setup`, against the published image's sidecar
 - [x] 1.2a The read and write commands carry both spellings, and a live read succeeds against the existing sidecar — met: `tests/test_serena_config.py` checks the command text; `docker exec colcheia-serena sh -c 'cat "${SERENA_HOME:-$HOME/.serena}/serena_config.yml"'` answered with the dashboard keys
-- [ ] 1.2b A live read succeeds against a one-off container of the published image (waits for the image to be on the host)
 
 ## 2. Bootstrap
 
@@ -16,9 +15,9 @@
 
 ## 3. Live
 
-- [ ] 3.1 Run `up` against the published image on the deployment after the operator's go — gate: the container runs the configured image, the shared endpoint answers, `status` lists the shared instance with its dashboard URL
+- [x] 3.1 Run `up` against the published image on the deployment after the operator's go — gate: the container runs the configured image, the shared endpoint answers, `status` lists the shared instance with its dashboard URL — met: `colcheia-serena` runs `ghcr.io/oraios/serena:latest`, the endpoint answered, `status` lists the shared instance (11 classic tools, trusted) and two live worker instances (23 tools) with dashboard URLs on the published range; the first attempt crash-looped on a stale `serena_bin`, which is what 2.5 fixes
 
 ## 4. Close
 
 - [x] 4.1 Document the settings and the two commands in the README and the skill — gate: every setting in `config.example.yaml` has its line in the README — met: the README's Configuration section covers the four groups, and its command table and the skill's Management section carry `up` and `down`
-- [ ] 4.2 Run `scripts/openspec-validate.sh` and `uvx --from pre-commit pre-commit run --all-files`, commit, push — gate: `openspec: OK`, every hook `Passed`, the push scan clean, and `hermes plugins update` on the installed copy lands the new head
+- [x] 4.2 Run `scripts/openspec-validate.sh` and `uvx --from pre-commit pre-commit run --all-files`, commit, push — gate: `openspec: OK`, every hook `Passed`, the push scan clean, and `hermes plugins update` on the installed copy lands the new head — met: pushed at `a759013`; the installed copy is on it
