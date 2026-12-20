@@ -1,13 +1,15 @@
 ## 1. Settings and the configuration path
 
-- [ ] 1.1 Add `image`, `network`, `serena_home` and `shared.project` to the settings and the example file — gate: unit tests cover the defaults (all optional, the shared project falling back to the first repository) and the validation of each
+- [x] 1.1 Add `image`, `network`, `serena_home` and `shared.project` to the settings and the example file — gate: unit tests cover the defaults (all optional, the shared project falling back to the first repository) and the validation of each — met: `tests/test_config.py` (`test_example_file_loads_with_its_profiles_present`, `test_image_settings_are_optional_and_validated`)
 - [ ] 1.2 Resolve the sidecar's Serena configuration as Serena does: `SERENA_HOME` when the image sets it, else the home directory's `.serena` — gate: the read and write commands carry both spellings; a live read succeeds against the existing sidecar and against a one-off container of the published image
+- [x] 1.2a The read and write commands carry both spellings, and a live read succeeds against the existing sidecar — met: `tests/test_serena_config.py` checks the command text; `docker exec colcheia-serena sh -c 'cat "${SERENA_HOME:-$HOME/.serena}/serena_config.yml"'` answered with the dashboard keys
+- [ ] 1.2b A live read succeeds against a one-off container of the published image (waits for the image to be on the host)
 
 ## 2. Bootstrap
 
-- [ ] 2.1 Write `bootstrap.py`: the derived definition, the command, the home preparation, the read-only seed — gate: unit tests with a fake runner check the run arguments (name, network, restart policy, mounts at identical paths, environment, image, command), the template read through a one-off container, the seeding rules
-- [ ] 2.2 Write `up` and `down`: the image check and pull, the existing-container cases, the verification — gate: unit tests with a fake runner cover a first run, an image already present, a container on the configured image, a container on another image with and without `--yes`, a pull failure, an endpoint that never answers, and `down` with and without `--yes`
-- [ ] 2.3 Wire `up` and `down` into the command group and make `setup` name `up` when the sidecar is missing — gate: the parser lists both; a unit test proves the hint
+- [x] 2.1 Write `bootstrap.py`: the derived definition, the command, the home preparation, the read-only seed — gate: unit tests with a fake runner check the run arguments (name, network, restart policy, mounts at identical paths, environment, image, command), the template read through a one-off container, the seeding rules — met: `tests/test_bootstrap.py` (definition, command, home resolution, home preparation, read-only seed)
+- [x] 2.2 Write `up` and `down`: the image check and pull, the existing-container cases, the verification — gate: unit tests with a fake runner cover a first run, an image already present, a container on the configured image, a container on another image with and without `--yes`, a pull failure, an endpoint that never answers, and `down` with and without `--yes` — met: `tests/test_bootstrap.py` (16 tests); the endpoint wait is `publish.verify`, shared with `dashboard on`
+- [x] 2.3 Wire `up` and `down` into the command group and make `setup` name `up` when the sidecar is missing — gate: the parser lists both; a unit test proves the hint — met: `tests/test_cli.py` lists six subcommands; `tests/test_setup.py` proves the hint and that nothing of the sidecar's configuration is touched
 
 ## 3. Live
 
@@ -15,5 +17,5 @@
 
 ## 4. Close
 
-- [ ] 4.1 Document the settings and the two commands in the README and the skill — gate: every setting in `config.example.yaml` has its line in the README
+- [x] 4.1 Document the settings and the two commands in the README and the skill — gate: every setting in `config.example.yaml` has its line in the README — met: the README's Configuration section covers the four groups, and its command table and the skill's Management section carry `up` and `down`
 - [ ] 4.2 Run `scripts/openspec-validate.sh` and `uvx --from pre-commit pre-commit run --all-files`, commit, push — gate: `openspec: OK`, every hook `Passed`, the push scan clean, and `hermes plugins update` on the installed copy lands the new head

@@ -14,11 +14,11 @@ import sys
 from pathlib import Path
 from typing import Callable
 
-from . import config, dashboard, publish, serena_config, setup
+from . import bootstrap, config, dashboard, publish, serena_config, setup
 
 PROG = "hermes serena"
 USAGE = (
-    f"usage: {PROG} setup [--dry-run] | status | "
+    f"usage: {PROG} setup [--dry-run] | status | up [--yes] | down [--yes] | "
     "dashboard [PROJECT [--port PORT] | on [--yes] | off [--yes]] | stop PROJECT [--port PORT]"
 )
 Printer = Callable[[str], None]
@@ -50,6 +50,14 @@ def setup_parser(parser: argparse.ArgumentParser) -> None:
     sub.add_parser("status", help="List every live Serena instance on the sidecar",
                    description="List every live Serena instance on the sidecar: project, port, dashboard URL, "
                                "context and tool count.")
+    up = sub.add_parser("up", help="Create the sidecar from the configured image",
+                        description="Pull the configured image when the host lacks it, prepare the Serena home, "
+                                    "and create the sidecar with the shared instance as its command. "
+                                    "`--yes` replaces a container that runs another image.")
+    up.add_argument("--yes", action="store_true", help="Replace a container that runs another image")
+    down = sub.add_parser("down", help="Remove the sidecar",
+                          description="Remove the sidecar. Every live instance ends with it.")
+    down.add_argument("--yes", action="store_true", help="Remove it now")
     d = sub.add_parser("dashboard", help="Print dashboard URLs, or publish or withdraw the port range",
                        description="Print the dashboard URL of one live instance or of all of them; "
                                    "`on` and `off` publish or withdraw the dashboard port range on the docker host.")
@@ -81,6 +89,10 @@ def handle(args, out: Printer = print, err: Printer = lambda line: print(line, f
         return setup.run(settings, root, dry_run=getattr(args, "dry_run", False), out=out, err=err)
     if command == "status":
         return dashboard.status(settings, out=out, err=err)
+    if command == "up":
+        return bootstrap.up(settings, assume_yes=getattr(args, "yes", False), out=out, err=err)
+    if command == "down":
+        return bootstrap.down(settings, assume_yes=getattr(args, "yes", False), out=out, err=err)
     if command == "dashboard":
         target = getattr(args, "target", None)
         if target in ("on", "off"):

@@ -20,15 +20,16 @@ SKILL_DESCRIPTION = (
     "rename_symbol, replace_symbol_body, get_symbols_overview) or when a Serena instance, its "
     "dashboard or the per-profile wiring needs setting up, checking or stopping."
 )
-ARGS_HINT = ("[setup [--dry-run] | status | dashboard [PROJECT [--port PORT] | on [--yes] | off [--yes]] "
-             "| stop PROJECT [--port PORT]]")
+ARGS_HINT = ("[setup [--dry-run] | status | up [--yes] | down [--yes] | dashboard [PROJECT [--port PORT] | on [--yes] "
+             "| off [--yes]] | stop PROJECT [--port PORT]]")
 
 
 def register(ctx) -> None:
     ctx.register_command(
         "serena", cli.make_slash_handler(),
-        description="Serena: wire every coding profile (setup), list live instances (status), "
-                    "print dashboard URLs or publish them (dashboard), stop a stale instance (stop)",
+        description="Serena: wire every coding profile (setup), bring the sidecar up from its image (up), list "
+                    "live instances (status), print dashboard URLs or publish them (dashboard), stop a stale "
+                    "instance (stop), remove the sidecar (down)",
         args_hint=ARGS_HINT,
     )
     ctx.register_cli_command(

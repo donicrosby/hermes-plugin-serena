@@ -78,6 +78,9 @@ class ApplyThroughDockerTests(unittest.TestCase):
         self.assertIn("web_dashboard: true\n", docker.writes[0])
         self.assertIn("web_dashboard_trusted_hosts:\n", docker.writes[0])
         self.assertTrue(all(cmd[:4] == ["docker", "exec", "-i", "sidecar"] for cmd in docker.commands if "-i" in cmd))
+        reads = [cmd for cmd in docker.commands if "-i" not in cmd]
+        self.assertIn('${SERENA_HOME:-$HOME/.serena}/serena_config.yml', " ".join(reads[0]))
+        self.assertIn('${SERENA_HOME:-$HOME/.serena}/serena_config.yml', " ".join([cmd for cmd in docker.commands if "-i" in cmd][0]))
         changed_again, keys_again = self.serena_config.apply(docker, "sidecar", True)
         self.assertFalse(changed_again)
         self.assertEqual(keys_again, ())

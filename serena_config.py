@@ -22,9 +22,9 @@ ON_KEYS: Mapping[str, str] = {
 }
 OFF_KEYS: Mapping[str, str] = {"web_dashboard": "false"}
 
-_CONFIG_PATH = '$HOME/.serena/serena_config.yml'
-_READ = ["sh", "-c", f'cat "{_CONFIG_PATH}"']
-_WRITE = ["sh", "-c", f'f="{_CONFIG_PATH}"; cat > "$f.new" && mv "$f.new" "$f"']
+_CONFIG_DIR = '${SERENA_HOME:-$HOME/.serena}'  # Serena's own resolution: SERENA_HOME, else ~/.serena
+_READ = ["sh", "-c", f'cat "{_CONFIG_DIR}/serena_config.yml"']
+_WRITE = ["sh", "-c", f'f="{_CONFIG_DIR}/serena_config.yml"; cat > "$f.new" && mv "$f.new" "$f"']
 
 
 class SerenaConfigError(Exception):

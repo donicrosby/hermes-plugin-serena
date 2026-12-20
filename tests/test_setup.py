@@ -160,6 +160,16 @@ class SetupTests(unittest.TestCase):
         self.assertIn("coder: excluded", out)
         self.assertNotIn(self.home / "profiles" / "coder", writes)
 
+    def test_a_missing_sidecar_is_named_and_nothing_of_its_configuration_is_touched(self) -> None:
+        self.docker.container_exists = False
+        out: list[str] = []
+        err: list[str] = []
+        code = self._run(out, err, write_entry=self._real_write, enable_plugin=self._real_enable)
+        self.assertEqual(code, 1)
+        self.assertTrue(any("hermes serena up" in line for line in out))
+        self.assertEqual(self.docker.writes, [])
+        self.assertTrue(any("wrote mcp entry" in line for line in out))
+
 
 class _FakeDocker:
     def __init__(self, text: str) -> None:
@@ -167,6 +177,10 @@ class _FakeDocker:
         self.writes: list[str] = []
 
     def __call__(self, command, stdin_text):
+        if command[:2] == ["docker", "inspect"]:
+            if getattr(self, "container_exists", True):
+                return 0, support.inspect_json(support.definition()), ""
+            return 1, "", "No such object"
         if "-i" in command:
             self.writes.append(stdin_text or "")
             self.text = stdin_text or ""

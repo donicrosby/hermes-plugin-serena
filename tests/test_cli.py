@@ -23,11 +23,11 @@ class CliTests(unittest.TestCase):
         self.cli.setup_parser(parser)
         self.assertEqual(self.cli.handle(parser.parse_args([]), out=lambda line: None, err=lambda line: None), 2)
 
-    def test_parser_lists_the_four_subcommands(self) -> None:
+    def test_parser_lists_the_subcommands(self) -> None:
         parser = self.cli._Parser(prog="hermes serena")
         self.cli.setup_parser(parser)
         actions = [action for action in parser._actions if getattr(action, "choices", None)]
-        self.assertEqual(sorted(actions[0].choices), ["dashboard", "setup", "status", "stop"])
+        self.assertEqual(sorted(actions[0].choices), ["dashboard", "down", "setup", "status", "stop", "up"])
         self.assertTrue(all(getattr(action, "func", None) is self.cli.handle for action in parser._actions if hasattr(action, "func")))
 
     def test_missing_settings_are_reported_with_the_example_to_copy(self) -> None:

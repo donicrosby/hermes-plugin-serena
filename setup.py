@@ -198,6 +198,11 @@ def run(
     if dry_run:
         out("Dry run: nothing written to any profile.")
 
+    if publish.inspect_or_none(runner, settings.container) is None:
+        out(f"{settings.container}: no container of that name; the Serena configuration was not touched. "
+            "Create the sidecar with `hermes serena up`.")
+        return 1
+
     try:
         if dry_run:
             text = serena_config.read(runner, settings.container)

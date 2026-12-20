@@ -50,6 +50,26 @@ class ConfigTests(unittest.TestCase):
         self.assertEqual(settings.dashboard_host, "127.0.0.1")
         self.assertEqual(settings.port_binding, "127.0.0.1:24282-24331:24282-24331")
         self.assertEqual(settings.shared_port, 9121)
+        self.assertEqual(settings.serena_bin, "/workspaces/serena/.venv/bin/serena")
+        self.assertEqual(settings.image, "ghcr.io/oraios/serena:latest")
+        self.assertEqual(settings.network, "hermes_net")
+        self.assertEqual(settings.serena_home, "/srv/serena")
+        self.assertEqual(settings.shared_project_path, "/srv/example")
+
+    def test_image_settings_are_optional_and_validated(self) -> None:
+        self._write("container: c\nshared:\n  url: http://c:9121/mcp\nrepos: []\n")
+        settings = self.config.load(self.plugin_dir, home=self.home)
+        self.assertIsNone(settings.image)
+        self.assertIsNone(settings.network)
+        self.assertIsNone(settings.serena_home)
+        self.assertIsNone(settings.shared_project_path)
+        self._write("container: c\nshared:\n  url: http://c:9121/mcp\nrepos: []\nimage: example/serena:latest\n")
+        with self.assertRaises(self.config.SettingsError) as caught:
+            self.config.load(self.plugin_dir, home=self.home)
+        self.assertIn("shared.project", str(caught.exception))
+        self._write("container: c\nshared:\n  url: http://c:9121/mcp\nrepos: []\nserena_home: relative/dir\n")
+        with self.assertRaises(self.config.SettingsError):
+            self.config.load(self.plugin_dir, home=self.home)
 
     def test_defaults_fill_the_optional_keys(self) -> None:
         self._write("container: c\nshared:\n  url: http://c:9121/mcp\nrepos: []\n")

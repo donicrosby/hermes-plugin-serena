@@ -62,10 +62,19 @@ class Settings:
     dashboard_host: str
     serena_bin: str = "serena"
     container_env: tuple[tuple[str, str], ...] = ()
+    image: str | None = None  # set when `hermes serena up` creates the sidecar
+    network: str | None = None  # the docker network the sidecar joins when created
+    serena_home: str | None = None  # host directory mounted as the image's Serena home
+    shared_project: str | None = None  # the checkout the shared instance indexes
 
     @property
     def ports(self) -> range:
         return range(self.first_port, self.last_port + 1)
+
+    @property
+    def shared_project_path(self) -> str | None:
+        """The shared instance's project: the configured one, else the first repository."""
+        return self.shared_project or (self.repos[0].path if self.repos else None)
 
     @property
     def port_binding(self) -> str:
@@ -161,6 +170,17 @@ def load(plugin_dir: Path, home: Path | None = None) -> Settings:
     if not (0 < first_port <= last_port <= 65535):
         raise SettingsError(f"{path}: dashboard ports must satisfy 0 < first_port <= last_port <= 65535, got {first_port}-{last_port}.")
 
+    image = _optional_string(raw, "image", path)
+    network = _optional_string(raw, "network", path)
+    serena_home = _optional_string(raw, "serena_home", path)
+    shared_project = _optional_string(shared, "project", path, where="shared")
+    for key, value in (("serena_home", serena_home), ("shared.project", shared_project)):
+        if value is not None and not value.startswith("/"):
+            raise SettingsError(f"{path}: {key} must be an absolute path, got {value!r}.")
+    if image and not repos and not shared_project:
+        raise SettingsError(f"{path}: image is set but there is no repository and no shared.project; "
+                            "the shared instance needs a project to index.")
+
     return Settings(
         container=container,
         shared_url=shared_url,
@@ -174,7 +194,21 @@ def load(plugin_dir: Path, home: Path | None = None) -> Settings:
         dashboard_host=str(dashboard.get("host") or DEFAULT_DASHBOARD_HOST),
         serena_bin=str(raw.get("serena_bin") or "serena"),
         container_env=_env_pairs(raw, path),
+        image=image,
+        network=network,
+        serena_home=serena_home,
+        shared_project=shared_project,
     )
+
+
+def _optional_string(mapping: dict[str, Any], key: str, path: Path, *, where: str = "") -> str | None:
+    value = mapping.get(key)
+    if value is None or value == "":
+        return None
+    if not isinstance(value, str):
+        location = f"{where}.{key}" if where else key
+        raise SettingsError(f"{path}: {location} must be a string, got {type(value).__name__}.")
+    return value
 
 
 def _env_pairs(raw: dict[str, Any], path: Path) -> tuple[tuple[str, str], ...]:

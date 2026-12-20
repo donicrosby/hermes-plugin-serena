@@ -26,7 +26,9 @@ dashboards are unreachable by default.
 
 | Command | Effect |
 | --- | --- |
-| `hermes serena setup` · `/serena setup` | Idempotent. Registers the `serena` MCP server in every coding-agent profile with the shape its role needs, enables the plugin in each, and turns the dashboard on in the sidecar's Serena configuration. Prints what changed and what already matched. `--dry-run` prints the plan and changes nothing. |
+| `hermes serena setup` · `/serena setup` | Idempotent. Registers the `serena` MCP server in every coding-agent profile with the shape its role needs, enables the plugin in each, and sets the dashboard keys in the sidecar's Serena configuration. Prints what changed and what already matched. `--dry-run` prints the plan and changes nothing. |
+| `hermes serena up [--yes]` | Creates the sidecar from the configured image: pulls it when the host lacks it, prepares the Serena home on the host from the image's own template, mounts every repository at the same path, and runs the shared instance as the container's command. `--yes` replaces a container that runs another image. |
+| `hermes serena down [--yes]` | Removes the sidecar. |
 | `hermes serena status` · `/serena status` | Lists every live Serena instance on the sidecar: project, port, dashboard URL, active context, tool count. |
 | `hermes serena dashboard [PROJECT]` · `/serena dashboard` | Prints the dashboard URL of one instance, or of all of them. `dashboard on` and `dashboard off` publish or withdraw the dashboard port range on the docker host. |
 | `hermes serena stop PROJECT` | Shuts down a stale instance through its own dashboard. |
@@ -55,6 +57,23 @@ The gateway reaches the dashboards over the container network to build the insta
 Copy `config.example.yaml` to `config.yaml` beside `plugin.yaml` and edit it. Every deployment
 value lives there; nothing in the code names a host, path, container or profile. Run
 `hermes serena setup` again after changing it, so the profiles pick the new values up.
+
+The settings fall into four groups:
+
+- **The sidecar.** `container` names it. With `image`, `network` and `serena_home` set,
+  `hermes serena up` creates it: the image is pulled when the host lacks it, the Serena home on the
+  host is seeded from the image's own configuration template, and every repository is mounted at
+  the same path inside. `serena_bin` is Serena's executable as `docker exec` sees it — an absolute
+  path, because `docker exec` runs neither the image's entrypoint nor a login shell. `container_env`
+  is a free string map passed to every per-worktree instance; set what the image does not already
+  provide. Without `image`, the plugin attaches to a container that already exists.
+- **The shared instance.** `shared.url` is where the orchestrator profile reaches it;
+  `shared.project` is the checkout it indexes (the first repository by default).
+- **Repositories.** Each entry names a checkout path as the container sees it, the directory that
+  holds its worktrees, and optionally the project's Serena configuration, seeded into a worktree
+  that has none.
+- **Profiles and dashboards.** `profiles.orchestrator`, `profiles.workers`, `profiles.exclude`;
+  the dashboard port range and the host interface it is published on.
 
 ## Install
 

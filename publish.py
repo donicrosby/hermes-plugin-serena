@@ -209,6 +209,23 @@ def run(
         err("  " + shlex.join(command))
         return 1
 
+    port = settings.shared_port
+    if port is None:
+        out("No port in the shared URL to probe; the container is running.")
+        return 0
+    return 0 if verify(runner, answers, settings, out, err, sleep=sleep, clock=clock) else 1
+
+
+def verify(
+    runner: Runner,
+    answers: Callable[[str, int, str, float], bool],
+    settings: config.Settings,
+    out: Callable[[str], None],
+    err: Callable[[str], None],
+    sleep: Callable[[float], None] = time.sleep,
+    clock: Callable[[], float] = time.monotonic,
+) -> bool:
+    """Wait for the container to run and for the shared MCP endpoint to answer; report on failure."""
     deadline = clock() + RUNNING_TIMEOUT
     while True:
         state = inspect_or_none(runner, settings.container)
@@ -217,19 +234,19 @@ def run(
         if clock() >= deadline:
             err(f"error: the new {settings.container} is not running after {RUNNING_TIMEOUT:.0f}s "
                 f"(state: {(state or {}).get('State', {}).get('Status', 'unknown')})")
-            return 1
+            return False
         sleep(POLL)
 
     port = settings.shared_port
     if port is None:
         out("No port in the shared URL to probe; the container is running.")
-        return 0
+        return True
     target = f"http://{settings.container}:{port}{_shared_path(settings)}"
     deadline = clock() + ENDPOINT_TIMEOUT
     while clock() < deadline:
         if answers(settings.container, port, _shared_path(settings)):
             out(f"{settings.container}: running; the MCP endpoint answers at {target}.")
-            return 0
+            return True
         sleep(POLL)
     err(f"error: the new {settings.container} is running but {target} did not answer within {ENDPOINT_TIMEOUT:.0f}s")
-    return 1
+    return False
