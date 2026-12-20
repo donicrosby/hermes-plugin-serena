@@ -1,40 +1,47 @@
 schema: spec-driven
 
 context: |
-  A Hermes Agent plugin written in Python. The repository is the plugin: `plugin.yaml` sits at
-  the root. There are no runtime dependencies beyond what the gateway already ships.
+  A portable Agent Plugins v1 package for Hermes Agent that provides the Serena
+  MCP server: semantic code retrieval, editing and refactoring at the symbol
+  level. The repository is the package: `plugin.json`, `mcp.json` and
+  `skills/*/SKILL.md` sit at the root. There is no Python, no `plugin.yaml` and
+  no `config.yaml`; every setting is a package fact declared in `mcp.json`.
 
-  - `launcher.py` runs as a stdio MCP child of the gateway under a stripped environment. It uses
-    the standard library only and takes its settings as arguments. Its stdout belongs to the MCP
-    protocol; every diagnostic goes to stderr.
-  - The other modules run inside the gateway process. They register the `/serena` slash command
-    and the `hermes serena` command group behind one handler.
-  - Every deployment value comes from the plugin's `config.yaml`; `config.example.yaml` documents
-    it. Code, tests and documents never name a host, path, container, user or profile that exists
-    only on one machine; examples read as examples.
-  - One sidecar container runs every Serena process, so every dashboard binds inside that
-    container. The dashboard listen address is widened inside the container and the port range is
-    published on the docker host's loopback interface only.
-  - The instance list is built by probing the dashboards. No registry is written.
-  - The shared instance is read-only. Per-worktree instances are edit-capable and die with the
-    session that started them.
-  - Expected failures return a reason that the CLI prints with a nonzero exit code. No panics and
-    no asserts as error handling.
-  - Tests run offline with the standard library's unittest. Docker and HTTP are faked at a seam:
-    a runner or fetcher function the caller injects.
+  - The server is declared as a stdio entry. `command` is one executable token
+    resolved on the gateway's PATH. The package documents that prerequisite and
+    never installs it.
+  - The server package is pinned by version in `mcp.json`. A pin moves together
+    with a re-run of the live tool-list probe.
+  - Everything the server writes at runtime goes under `${PLUGIN_DATA}`: the
+    gateway's home directory may not survive a restart. No path outside
+    `${PLUGIN_ROOT}` and `${PLUGIN_DATA}` is named.
+  - `mcp.json` forwards a user's variable only as `"NAME": "${NAME}"`; the loader
+    drops an unset one. No credential is ever placed in the package.
+  - The server starts with no project. The agent activates one with the
+    `activate_project` tool, which is how Serena works in any client configured
+    globally rather than per workspace. The startup context is `ide`, so the
+    tools that duplicate the host's own file and shell tools are absent.
+  - One server process serves every session of a gateway, so one project is
+    active at a time. This is a property of the server and is documented, not
+    worked around.
+  - The bundled skill teaches the host's agent to drive the server. It names
+    tools by their server names and assumes nothing about the host's own tools
+    beyond reading, editing, searching and a shell.
+  - The manifest, skill text and documents never name a host, path, container,
+    user or profile that exists only on one machine; examples read as examples.
 
 rules:
   proposal:
     - "State what is out of scope under a Non-goals heading"
-    - "Name the user-visible surface: the commands, their arguments and their outputs"
-    - "Operations that interrupt running work are named under Impact"
+    - "Name the user-visible surface: the manifest fields, the server declaration and the skill"
+    - "Name the prerequisite the package documents but does not satisfy"
   design:
     - "List every alternative considered and why it was discarded"
-    - "Flag any change to how instances are discovered, exposed or stopped"
+    - "Flag any change to the server's launch command, arguments or environment"
     - "Record a decision with its mechanism, undated, never as a history entry"
   tasks:
     - "Each task is independently verifiable and names its gate"
-    - "A live step names the deployment evidence it leaves"
+    - "A live step names the evidence it leaves and where that evidence lives"
     - "The last task runs the spec gate and the pre-commit hooks, then commits"
 
 operations:
